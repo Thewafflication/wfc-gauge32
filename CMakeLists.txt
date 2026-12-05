@@ -55,6 +55,23 @@ target_compile_definitions(wfc_gauge32 PRIVATE NOMINMAX UNICODE _UNICODE)
 target_link_libraries(wfc_gauge32 PRIVATE ole32 oleaut32 uuid)
 wsp_apply_build_baseline(wfc_gauge32)
 
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+  add_executable(wfc_gauge32_demo WIN32 src/demo.cpp)
+  set_target_properties(wfc_gauge32_demo PROPERTIES OUTPUT_NAME Gauge32Demo)
+  target_compile_features(wfc_gauge32_demo PRIVATE cxx_std_20)
+  target_compile_definitions(wfc_gauge32_demo PRIVATE NOMINMAX UNICODE _UNICODE)
+  target_link_libraries(wfc_gauge32_demo PRIVATE ole32 oleaut32 uuid)
+  wsp_apply_build_baseline(wfc_gauge32_demo)
+  add_dependencies(wfc_gauge32_demo wfc_gauge32)
+  if(BUILD_TESTING)
+    add_test(NAME TC-0006-gauge-demo COMMAND wfc_gauge32_demo --self-test)
+    set_tests_properties(
+      TC-0006-gauge-demo
+      PROPERTIES LABELS "gauge32;demo" TIMEOUT 30
+    )
+  endif()
+endif()
+
 if(BUILD_TESTING)
   add_executable(wfc_gauge32_smoke_test tests/dll_smoke_test.cpp)
   target_compile_features(wfc_gauge32_smoke_test PRIVATE cxx_std_20)

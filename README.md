@@ -30,6 +30,21 @@ x64, and ARM64 jobs.
 WSP and WCRT are pinned to the same revisions as WFC. The repository
 uses the WSP build and verification rules.
 
+## Demo
+
+Run `out/build/Debug/Gauge32Demo.exe` after an x64 Debug build. The
+demo loads `gauge32.ocx` from the same folder without COM registration.
+
+- The top row shows a repeating bar and a dial that rises and falls.
+  **Pause timer** freezes both while leaving the other gauges usable.
+- Click or drag vertically in the mouse gauge to set its value.
+- Focus the keyboard gauge by clicking it or pressing **Tab**. The
+  arrow keys change its value by five. **Home** and **End** jump to
+  zero and 100.
+
+TC-0006 starts the demo in a hidden window and checks the real timer,
+mouse and keyboard event handlers, and pause and resume.
+
 ## Registration
 
 Use `regsvr32 /n /i:user gauge32.ocx` for per-user registration. Add

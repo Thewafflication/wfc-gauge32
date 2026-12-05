@@ -1,0 +1,26 @@
+\documentclass[letterpaper]{article}
+\input{wsp/testing/test-case-library.tex}
+\begin{document}
+
+\def\TCID{TC-0006}
+\def\TCTitle{Gauge32 demo}
+\def\TCPurpose{Verify the demo's timer and hosted input behavior.}
+\def\TCPriority{\TCPriorityHigh}
+\def\TCRequirementRef{REQ-0006}
+\def\TCDesignRef{Gauge32Demo with the Gauge ActiveX control.}
+\def\TCFeatureRef{\texttt{src/demo.cpp}.}
+\def\TCTestTechnique{Exercise the executable and its OCX together.}
+\def\TCPreconditions{The demo and the matching OCX are built.}
+\def\TCEnvironment{Windows, matching the architecture of the OCX.}
+\def\TCAssumptions{Both build products are in the same folder.}
+\def\TCInputData{Timer messages, mouse coordinates and virtual keys.}
+\def\TCInitialState{Build and launch the demo in its hidden test mode.}
+\def\TCProcedure{Wait for both timer gauges to advance and pause the
+timer. Resume the timer, drag in the mouse gauge, and use arrows,
+Home and End in the keyboard gauge.}
+\def\TCExpectedResult{The timer gauges move and pause, and the two
+input gauges reflect the respective events.}
+\def\TCPostConditions{The demo exits and releases its hosted objects.}
+\TCTemplate
+
+\end{document}
