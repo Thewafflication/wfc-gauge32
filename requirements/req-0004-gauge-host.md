@@ -1,4 +1,4 @@
-# REQ-0004 — Gauge view and input
+# REQ-0004 â€” Gauge view and input
 
 **Content type:** Project requirement
 

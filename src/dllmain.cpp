@@ -1,5 +1,6 @@
 #include <atlbase.h>
 #include <atlcom.h>
+#include <cwchar>
 
 namespace {
 
@@ -33,4 +34,22 @@ STDAPI DllRegisterServer() {
 
 STDAPI DllUnregisterServer() {
     return module.DllUnregisterServer();
+}
+
+STDAPI DllInstall(BOOL install, PCWSTR command) {
+    if (!command || std::wcscmp(command, L"user") != 0) {
+        return E_INVALIDARG;
+    }
+    bool previous = false;
+    HRESULT hr = ATL::AtlGetPerUserRegistration(&previous);
+    if (FAILED(hr)) {
+        return hr;
+    }
+    hr = ATL::AtlSetPerUserRegistration(true);
+    if (FAILED(hr)) {
+        return hr;
+    }
+    hr = install ? DllRegisterServer() : DllUnregisterServer();
+    const HRESULT restore = ATL::AtlSetPerUserRegistration(previous);
+    return FAILED(hr) ? hr : restore;
 }

@@ -4,10 +4,11 @@ Standalone WFC compatibility project for `GAUGE32.OCX`.
 
 ## Status
 
-The Windows build produces `gauge32.ocx` with the Gauge class factory,
-embedded `GaugeLib 1.0` type library, and Automation properties. The
-[compatibility inventory](COMPATIBILITY.md) records the interface and
-behavior observed on MicroHelp Gauge `1.00.0024`.
+Version `0.1.0` implements the Gauge control and its property page.
+The Windows build produces `gauge32.ocx` with `GaugeLib 1.0` Automation,
+four gauge styles, input events, and legacy stream and property-bag
+persistence. See the [compatibility inventory](COMPATIBILITY.md) for
+behavior measured against MicroHelp Gauge `1.00.0024`.
 
 ## Build and test
 
@@ -29,11 +30,24 @@ x64, and ARM64 jobs.
 WSP and WCRT are pinned to the same revisions as WFC. The repository
 uses the WSP build and verification rules.
 
+## Registration
+
+Use `regsvr32 /n /i:user gauge32.ocx` for per-user registration. Add
+`/u` to remove that registration. Use `regsvr32` that matches the OCX
+and host architecture. Gauge uses the original `GaugeLib` class IDs.
+
 ## Milestones
 
 1. **Reference inventory (complete).** Record the version, hash, COM
    identifiers, and dispatch member names and IDs from the original disc.
 2. **COM activation and automation (complete).** Implement the original
    class and dispatch interfaces and test the range properties.
-3. **Visual and event behavior (next).** Verify the four gauge styles,
-   persistence, and event delivery in an ActiveX host.
+3. **Visual and event behavior (complete).** Exercise the four styles
+   and event delivery in a windowed ActiveX host. Round-trip original
+   stream data, including a bitmap, and exercise property bags.
+4. **Design-time support (complete).** Verify the Gauge property page
+   and per-user registration and unregistration in an isolated root.
+
+The automated fixtures exercise the x64 control. The x86 and ARM64
+jobs are defined in GitHub Actions. A VB6 IDE project and saved form are
+still needed for end-to-end VB6 verification.

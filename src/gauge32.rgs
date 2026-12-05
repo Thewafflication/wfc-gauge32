@@ -24,6 +24,14 @@ HKCR
             Version = s '1.0'
             Control
             Insertable
+            MiscStatus = s '0'
+            {
+                '1' = s '197009'
+            }
+            Verb
+            {
+                '-7' = s '&Properties,0,2'
+            }
         }
     }
 }

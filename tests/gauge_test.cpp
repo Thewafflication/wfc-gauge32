@@ -1,4 +1,5 @@
 #include "../src/gauge.hpp"
+#include "../src/resource.h"
 
 #include <atlhost.h>
 
@@ -435,8 +436,162 @@ bool CheckHost(IClassFactory2& factory) {
            drawn && attached;
 }
 
+using GetFactory = HRESULT(STDAPICALLTYPE*)(REFCLSID, REFIID, void**);
+using ServerAction = HRESULT(STDAPICALLTYPE*)();
+using InstallAction = HRESULT(STDAPICALLTYPE*)(BOOL, PCWSTR);
+
+class RegistryScope {
+public:
+    RegistryScope() {
+        GUID id{};
+        wchar_t name[40]{};
+        if (SUCCEEDED(CoCreateGuid(&id)) &&
+            StringFromGUID2(id, name, static_cast<int>(std::size(name)))) {
+            scratch = L"Software\\WfcGaugeTest-";
+            scratch += name;
+            if (RegCreateKeyExW(HKEY_CURRENT_USER, scratch.c_str(), 0, nullptr,
+                                REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS,
+                                nullptr, &user, nullptr) == ERROR_SUCCESS &&
+                RegCreateKeyExW(user, L"Software\\Classes", 0, nullptr,
+                                REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS,
+                                nullptr, &key, nullptr) == ERROR_SUCCESS) {
+                user_redirected = RegOverridePredefKey(HKEY_CURRENT_USER,
+                                                       user) == ERROR_SUCCESS;
+                redirected = user_redirected &&
+                             RegOverridePredefKey(HKEY_CLASSES_ROOT, key) ==
+                                 ERROR_SUCCESS;
+            }
+        }
+    }
+    ~RegistryScope() {
+        if (redirected) {
+            RegOverridePredefKey(HKEY_CLASSES_ROOT, nullptr);
+        }
+        if (user_redirected) {
+            RegOverridePredefKey(HKEY_CURRENT_USER, nullptr);
+        }
+        if (key) {
+            RegCloseKey(key);
+        }
+        if (user) {
+            RegCloseKey(user);
+            RegDeleteTreeW(HKEY_CURRENT_USER, scratch.c_str());
+        }
+    }
+    RegistryScope(const RegistryScope&) = delete;
+    RegistryScope& operator=(const RegistryScope&) = delete;
+
+    bool Exists(const wchar_t* path) const {
+        DWORD bytes = 0;
+        return RegGetValueW(key, path, nullptr, RRF_RT_REG_SZ, nullptr, nullptr,
+                            &bytes) == ERROR_SUCCESS &&
+               bytes > sizeof(wchar_t);
+    }
+
+    bool redirected = false;
+    bool user_redirected = false;
+    HKEY user = nullptr;
+    HKEY key = nullptr;
+    std::wstring scratch;
+};
+
+bool CheckRegistration(HMODULE module) {
+    const auto install =
+        reinterpret_cast<InstallAction>(GetProcAddress(module, "DllInstall"));
+    RegistryScope registry;
+    if (!Check(install && registry.redirected,
+               "Cannot isolate the registration test")) {
+        return false;
+    }
+    const HRESULT install_hr = install(TRUE, L"user");
+    if (FAILED(install_hr)) {
+        std::cerr << "Gauge install returned " << std::hex << install_hr
+                  << '\n';
+        return false;
+    }
+
+    const auto* progid = L"GaugeLib.Gauge\\CLSID";
+    const auto* page = L"GaugeLib.GaugePropPage.1\\CLSID";
+    const auto* typelib =
+        L"TypeLib\\{7A080CC8-26E2-101B-AEBD-04021C009402}"
+        L"\\1.0";
+    const bool registered =
+        Check(registry.Exists(progid) && registry.Exists(page) &&
+                  registry.Exists(typelib),
+              "Gauge registration is incomplete");
+    return Check(install(FALSE, L"user") == S_OK && !registry.Exists(progid) &&
+                     !registry.Exists(page) && !registry.Exists(typelib),
+                 "Gauge registration remained after uninstall") &&
+           registered;
+}
+
+bool CheckEditing(IPropertyPage& page, IDispatch& gauge) {
+    IUnknown* objects[] = {&gauge};
+    const HWND window =
+        CreateWindowExW(0, L"STATIC", L"", WS_POPUP, 0, 0, 400, 240, nullptr,
+                        nullptr, GetModuleHandleW(nullptr), nullptr);
+    if (!window) {
+        return Check(false, "Cannot create the property page host");
+    }
+    PROPPAGEINFO info{};
+    info.cb = sizeof(info);
+    const HRESULT info_hr = page.GetPageInfo(&info);
+    RECT bounds{0, 0, info.size.cx, info.size.cy};
+    CoTaskMemFree(info.pszTitle);
+    CoTaskMemFree(info.pszDocString);
+    CoTaskMemFree(info.pszHelpFile);
+    bool result = false;
+    if (Check(info_hr == S_OK && page.SetObjects(1, objects) == S_OK &&
+                  page.Activate(window, &bounds, FALSE) == S_OK,
+              "Cannot activate the Gauge property page")) {
+        const HWND dialog = GetWindow(window, GW_CHILD);
+        result = Check(dialog && SetDlgItemInt(dialog, GAUGE_MIN, 150, FALSE) &&
+                           SetDlgItemInt(dialog, GAUGE_MAX, 180, FALSE) &&
+                           SetDlgItemInt(dialog, GAUGE_VALUE, 160, FALSE) &&
+                           page.IsPageDirty() == S_OK && page.Apply() == S_OK &&
+                           Get(gauge, minimum, VT_I2, 150) &&
+                           Get(gauge, maximum, VT_I2, 180) &&
+                           Get(gauge, value, VT_I2, 160) &&
+                           page.IsPageDirty() == S_FALSE,
+                       "Valid range edits did not apply") &&
+                 Check(SetDlgItemInt(dialog, GAUGE_MIN, 190, FALSE) &&
+                           page.Apply() == E_INVALIDARG &&
+                           Get(gauge, minimum, VT_I2, 150),
+                       "Invalid page edits changed the current Gauge range");
+        page.Deactivate();
+    }
+    page.SetObjects(0, nullptr);
+    DestroyWindow(window);
+    return result;
+}
+
+bool CheckDesignTime(HMODULE module, GetFactory get_factory,
+                     IClassFactory2& factory) {
+    ATL::CComPtr<IDispatch> gauge;
+    if (!Check(factory.CreateInstance(nullptr, IID_PPV_ARGS(&gauge)) == S_OK,
+               "Cannot create a Gauge for design-time tests")) {
+        return false;
+    }
+    ATL::CComQIPtr<ISpecifyPropertyPages> pages(gauge);
+    CAUUID ids{};
+    const bool found_pages = pages && pages->GetPages(&ids) == S_OK &&
+                             ids.cElems == 3 && ids.pElems[0] == page_id &&
+                             ids.pElems[1] == CLSID_CPicturePropPage &&
+                             ids.pElems[2] == CLSID_CColorPropPage;
+    CoTaskMemFree(ids.pElems);
+    if (!Check(found_pages, "Original Gauge property pages are missing")) {
+        return false;
+    }
+    ATL::CComPtr<IClassFactory> page_factory;
+    ATL::CComPtr<IPropertyPage> page;
+    return Check(get_factory(page_id, IID_PPV_ARGS(&page_factory)) == S_OK &&
+                     page_factory->CreateInstance(nullptr,
+                                                  IID_PPV_ARGS(&page)) == S_OK,
+                 "Gauge property page class is missing") &&
+           CheckEditing(*page, *gauge) && CheckRegistration(module);
+}
+
 bool CheckServer(HMODULE module, std::wstring_view test) {
-    using GetFactory = HRESULT(STDAPICALLTYPE*)(REFCLSID, REFIID, void**);
     using CanUnload = HRESULT(STDAPICALLTYPE*)();
     const auto get_factory = reinterpret_cast<GetFactory>(
         GetProcAddress(module, "DllGetClassObject"));
@@ -458,6 +613,8 @@ bool CheckServer(HMODULE module, std::wstring_view test) {
         result = CheckPersistence(*factory);
     } else if (test == L"host") {
         result = CheckHost(*factory);
+    } else if (test == L"design") {
+        result = CheckDesignTime(module, get_factory, *factory);
     } else {
         result = CheckAutomation(*factory);
     }

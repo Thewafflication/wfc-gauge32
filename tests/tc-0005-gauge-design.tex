@@ -1,0 +1,24 @@
+\documentclass[letterpaper]{article}
+\input{wsp/testing/test-case-library.tex}
+\begin{document}
+
+\def\TCID{TC-0005}
+\def\TCTitle{Gauge design-time support}
+\def\TCPurpose{Verify compatibility with original Gauge design-time support.}
+\def\TCPriority{\TCPriorityHigh}
+\def\TCRequirementRef{REQ-0005}
+\def\TCDesignRef{Gauge COM classes and property pages.}
+\def\TCFeatureRef{\texttt{tests/gauge\_test.cpp}.}
+\def\TCTestTechnique{Black-box test of the built DLL.}
+\def\TCPreconditions{The OCX and test are built.}
+\def\TCEnvironment{Windows, matching the built DLL architecture.}
+\def\TCAssumptions{The build directory is accessible to the test process.}
+\def\TCInputData{The OCX path and the observed compatibility fixture.}
+\def\TCInitialState{Start a new test process.}
+\def\TCProcedure{Activate the page and change the range. Register and unregister
+the two classes under an isolated registry root.}
+\def\TCExpectedResult{CTest reports success for TC-0005.}
+\def\TCPostConditions{The library is unloaded.}
+\TCTemplate
+
+\end{document}

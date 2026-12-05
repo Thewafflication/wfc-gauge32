@@ -40,6 +40,7 @@ add_library(
   src/dllmain.cpp
   src/gauge.cpp
   src/persistence.cpp
+  src/property-page.cpp
   src/view.cpp
   src/gauge32.def
   src/gauge32.idl
@@ -105,5 +106,13 @@ if(BUILD_TESTING)
   set_tests_properties(
     "${wfc_gauge32_test_prefix}TC-0004-gauge-host"
     PROPERTIES LABELS "gauge32;host" TIMEOUT 30
+  )
+  add_test(
+    NAME "${wfc_gauge32_test_prefix}TC-0005-gauge-design"
+    COMMAND wfc_gauge32_test "$<TARGET_FILE:wfc_gauge32>" design
+  )
+  set_tests_properties(
+    "${wfc_gauge32_test_prefix}TC-0005-gauge-design"
+    PROPERTIES LABELS "gauge32;design" TIMEOUT 30
   )
 endif()

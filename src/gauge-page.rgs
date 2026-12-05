@@ -1,0 +1,19 @@
+HKCR
+{
+    GaugeLib.GaugePropPage.1 = s 'WFC Gauge Properties'
+    {
+        CLSID = s '{C7D6D444-7FDE-101B-AFF8-00AA003E1700}'
+    }
+    NoRemove CLSID
+    {
+        ForceRemove {C7D6D444-7FDE-101B-AFF8-00AA003E1700} =
+            s 'WFC Gauge Properties'
+        {
+            ProgID = s 'GaugeLib.GaugePropPage.1'
+            InprocServer32 = s '%MODULE%'
+            {
+                val ThreadingModel = s 'Apartment'
+            }
+        }
+    }
+}

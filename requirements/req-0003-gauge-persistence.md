@@ -1,4 +1,4 @@
-# REQ-0003 — Gauge persistence
+# REQ-0003 â€” Gauge persistence
 
 **Content type:** Project requirement
 

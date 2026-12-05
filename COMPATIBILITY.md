@@ -38,6 +38,7 @@ OCX was never registered.
 | Coclass | `Gauge` | `{7A080CC5-26E2-101B-AEBD-04021C009402}` |
 | Default dispatch interface | `_DGauge` | `{7A080CC6-26E2-101B-AEBD-04021C009402}` |
 | Source dispatch interface | `_DGaugeEvents` | `{7A080CC7-26E2-101B-AEBD-04021C009402}` |
+| Design-time property page | `GaugeLib.GaugePropPage.1` | `{C7D6D444-7FDE-101B-AFF8-00AA003E1700}` |
 
 The library also defines four enumerations. `MousePointerConstants` and
 `enumMousePointerConstants` have 17 entries each. `EnumStyleConstants`
@@ -95,3 +96,19 @@ The original also exposes `IPersistStorage` and `IPersistPropertyBag`.
 Its property bag uses `_Version`, `_ExtentX`, `_ExtentY`, `_StockProps`,
 and the named Gauge properties. Boolean values use `VT_BOOL`. Gauge
 dimensions, ranges, style, and cursor values use `VT_I2` in this format.
+
+## Host and design-time verification
+
+TC-0004 checks horizontal and vertical fill and the two needle styles
+through `IViewObject`. It attaches Gauge to a windowed ActiveX host and
+tests mouse, keyboard, and `Enabled` behavior. Rendering and the About
+dialog use WFC visuals.
+
+TC-0005 checks discovery of the Gauge, picture, and color pages. It runs
+valid and invalid edits against the custom page, then exercises the
+per-user `DllInstall` path in a temporary registry root. Gauge preserves
+the four original COM exports. `GaugeLib.Gauge` and `GaugeLib.Gauge.1`
+identify the control class when registered.
+
+The automation, persistence, and host fixtures run on x64 locally.
+End-to-end VB6 IDE and existing form-project testing remains pending.

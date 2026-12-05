@@ -12,6 +12,8 @@ inline constexpr GUID dispatch_id = {
     0x7a080cc6, 0x26e2, 0x101b, {0xae, 0xbd, 4, 2, 0x1c, 0, 0x94, 2}};
 inline constexpr GUID events_id = {
     0x7a080cc7, 0x26e2, 0x101b, {0xae, 0xbd, 4, 2, 0x1c, 0, 0x94, 2}};
+inline constexpr GUID page_id = {
+    0xc7d6d444, 0x7fde, 0x101b, {0xaf, 0xf8, 0, 0xaa, 0, 0x3e, 0x17, 0}};
 
 constexpr DISPID mouse_pointer = 1;
 constexpr DISPID inner_top = 2;
@@ -74,6 +76,8 @@ class ATL_NO_VTABLE Gauge
       public IPersistStreamInit,
       public ATL::IPersistStorageImpl<Gauge>,
       public IPersistPropertyBag,
+      public ATL::ISpecifyPropertyPagesImpl<Gauge>,
+      public ATL::IPerPropertyBrowsingImpl<Gauge>,
       public ATL::IConnectionPointContainerImpl<Gauge>,
       public ATL::IPropertyNotifySinkCP<Gauge>,
       public ATL::IConnectionPointImpl<Gauge, &events_id> {
@@ -84,7 +88,8 @@ public:
     DECLARE_CLASSFACTORY2(GaugeLicense)
     DECLARE_NOT_AGGREGATABLE(Gauge)
     DECLARE_WND_CLASS_EX(L"WFC.Gauge32", CS_DBLCLKS, -1)
-    DECLARE_OLEMISC_STATUS(OLEMISC_RECOMPOSEONRESIZE | OLEMISC_INSIDEOUT |
+    DECLARE_OLEMISC_STATUS(OLEMISC_RECOMPOSEONRESIZE | OLEMISC_CANTLINKINSIDE |
+                           OLEMISC_INSIDEOUT | OLEMISC_SIMPLEFRAME |
                            OLEMISC_ACTIVATEWHENVISIBLE |
                            OLEMISC_SETCLIENTSITEFIRST)
     DECLARE_VIEW_STATUS(VIEWSTATUS_SOLIDBKGND | VIEWSTATUS_OPAQUE)
@@ -107,8 +112,21 @@ public:
     COM_INTERFACE_ENTRY(IPersistStreamInit)
     COM_INTERFACE_ENTRY(IPersistStorage)
     COM_INTERFACE_ENTRY(IPersistPropertyBag)
+    COM_INTERFACE_ENTRY(ISpecifyPropertyPages)
+    COM_INTERFACE_ENTRY(IPerPropertyBrowsing)
     COM_INTERFACE_ENTRY(IConnectionPointContainer)
     END_COM_MAP()
+
+    BEGIN_PROP_MAP(Gauge)
+    PROP_PAGE(page_id)
+    PROP_PAGE(CLSID_CPicturePropPage)
+    PROP_PAGE(CLSID_CColorPropPage)
+    PROP_ENTRY_TYPE("Picture", picture, CLSID_CPicturePropPage, VT_DISPATCH)
+    PROP_ENTRY_TYPE("MouseIcon", mouse_icon, CLSID_CPicturePropPage,
+                    VT_DISPATCH)
+    PROP_ENTRY_TYPE("BackColor", DISPID_BACKCOLOR, CLSID_CColorPropPage, VT_I4)
+    PROP_ENTRY_TYPE("ForeColor", DISPID_FORECOLOR, CLSID_CColorPropPage, VT_I4)
+    END_PROP_MAP()
 
     BEGIN_CONNECTION_POINT_MAP(Gauge)
     CONNECTION_POINT_ENTRY(IID_IPropertyNotifySink)
