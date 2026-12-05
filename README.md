@@ -5,8 +5,9 @@ Standalone WFC compatibility project for `GAUGE32.OCX`.
 ## Status
 
 The Windows build produces `gauge32.ocx`. The DLL is a loadable
-placeholder with a version resource. See [COMPATIBILITY.md](COMPATIBILITY.md) for reference availability.
-A reference binary and control implementation are pending.
+placeholder with a version resource. The original Visual Basic 6 media
+provided MicroHelp Gauge `1.00.0024`. Its class, interfaces, and dispatch
+members are documented in [COMPATIBILITY.md](COMPATIBILITY.md).
 
 ## Build and test
 
@@ -28,9 +29,11 @@ WSP and WCRT are pinned to the same revisions as WFC. The placeholder
 uses WSP build and verification rules. WCRT source is available for
 runtime work as the control is implemented.
 
-## First milestone
+## Milestones
 
-- Identify the reference binary and record its version and hash.
-- Inventory the controls, interfaces, properties, methods, and events.
-- Check what WFC already supports and record the first verified gap.
-- Use the evidence to define implementation and test milestones.
+1. **Reference inventory (complete).** Record the version, hash, COM
+   identifiers, and dispatch member names and IDs from the original disc.
+2. **COM activation and automation (next).** Capture property and event
+   signatures, then implement class activation and test range properties.
+3. **Visual and event behavior (planned).** Verify the four gauge styles,
+   persistence, and event delivery in an ActiveX host.
