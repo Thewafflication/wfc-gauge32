@@ -1,0 +1,24 @@
+\documentclass[letterpaper]{article}
+\input{wsp/testing/test-case-library.tex}
+\begin{document}
+
+\def\TCID{TC-0004}
+\def\TCTitle{Gauge view and input}
+\def\TCPurpose{Verify compatibility with original Gauge view and input.}
+\def\TCPriority{\TCPriorityHigh}
+\def\TCRequirementRef{REQ-0004}
+\def\TCDesignRef{Gauge window and drawing interfaces.}
+\def\TCFeatureRef{\texttt{tests/gauge\_test.cpp}.}
+\def\TCTestTechnique{Black-box test of the built DLL.}
+\def\TCPreconditions{The OCX and test are built.}
+\def\TCEnvironment{Windows, matching the built DLL architecture.}
+\def\TCAssumptions{The build directory is accessible to the test process.}
+\def\TCInputData{The OCX path and the observed compatibility fixture.}
+\def\TCInitialState{Start a new test process.}
+\def\TCProcedure{Draw all four styles. Attach Gauge to a windowed ActiveX host
+and check the event sink after sending mouse and keyboard input.}
+\def\TCExpectedResult{CTest reports success for TC-0004.}
+\def\TCPostConditions{The library is unloaded.}
+\TCTemplate
+
+\end{document}

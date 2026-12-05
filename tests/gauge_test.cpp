@@ -1,15 +1,21 @@
 #include "../src/gauge.hpp"
 
+#include <atlhost.h>
+
 #include <algorithm>
 #include <array>
 #include <iostream>
 #include <map>
 #include <span>
 #include <string>
+#include <string_view>
 
 namespace {
 
 using namespace wfc::gauge;
+
+class TestModule : public ATL::CAtlExeModuleT<TestModule> {};
+TestModule test_module;
 
 class Sink : public IDispatch {
 public:
@@ -40,11 +46,34 @@ public:
             ++changes;
             return S_OK;
         }
+        if (member == DISPID_MOUSEDOWN && args && args->cArgs == 4) {
+            const auto* fields = args->rgvarg;
+            valid_mouse_down = fields[0].vt == VT_I4 && fields[0].lVal == 7 &&
+                               fields[1].vt == VT_I4 && fields[1].lVal == 12 &&
+                               fields[2].vt == VT_I2 && fields[2].iVal == 1 &&
+                               fields[3].vt == VT_I2 && fields[3].iVal == 1;
+            return S_OK;
+        }
+        if (member == DISPID_CLICK && args && args->cArgs == 0) {
+            ++clicks;
+            return S_OK;
+        }
+        if (member == DISPID_KEYDOWN && args && args->cArgs == 2) {
+            auto& code = args->rgvarg[1];
+            if (code.vt == (VT_BYREF | VT_I2) && *code.piVal == VK_SPACE) {
+                ++keys;
+                *code.piVal = 0;
+            }
+            return S_OK;
+        }
         return DISP_E_MEMBERNOTFOUND;
     }
 
     ULONG refs = 1;
     int changes = 0;
+    int clicks = 0;
+    int keys = 0;
+    bool valid_mouse_down = false;
 };
 
 bool Check(bool condition, const char* message) {
@@ -297,7 +326,116 @@ bool CheckPersistence(IClassFactory2& factory) {
                  "Legacy property bag did not round-trip");
 }
 
-bool CheckServer(HMODULE module, bool persistence) {
+class Surface {
+public:
+    Surface() {
+        BITMAPINFO info{};
+        info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        info.bmiHeader.biWidth = 100;
+        info.bmiHeader.biHeight = -50;
+        info.bmiHeader.biPlanes = 1;
+        info.bmiHeader.biBitCount = 32;
+        info.bmiHeader.biCompression = BI_RGB;
+        void* pixels = nullptr;
+        bitmap =
+            CreateDIBSection(dc, &info, DIB_RGB_COLORS, &pixels, nullptr, 0);
+        if (dc && bitmap) {
+            old = SelectObject(dc, bitmap);
+        }
+    }
+    ~Surface() {
+        if (old) {
+            SelectObject(dc, old);
+        }
+        if (bitmap) {
+            DeleteObject(bitmap);
+        }
+        if (dc) {
+            DeleteDC(dc);
+        }
+    }
+    Surface(const Surface&) = delete;
+    Surface& operator=(const Surface&) = delete;
+
+    HDC dc = CreateCompatibleDC(nullptr);
+    HBITMAP bitmap = nullptr;
+    HGDIOBJ old = nullptr;
+};
+
+bool CheckDrawing(IDispatch& gauge, IViewObject& view) {
+    Surface surface;
+    const RECTL bounds{0, 0, 100, 50};
+    const auto draw = [&] {
+        return view.Draw(DVASPECT_CONTENT, -1, nullptr, nullptr, nullptr,
+                         surface.dc, &bounds, nullptr, nullptr, 0) == S_OK;
+    };
+    const auto filled = [&](int x, int y) {
+        return GetPixel(surface.dc, x, y) == RGB(0, 0, 0);
+    };
+    return Check(surface.old && Put(gauge, value, 50) == S_OK,
+                 "Cannot initialize off-screen drawing") &&
+           Check(draw() && filled(10, 10) && !filled(80, 10),
+                 "Horizontal fill did not start at the left edge") &&
+           Check(Put(gauge, style, 1) == S_OK && draw() && filled(10, 40) &&
+                     !filled(10, 10),
+                 "Vertical fill did not start at the lower edge") &&
+           Check(Put(gauge, style, 2) == S_OK && draw() && filled(49, 10) &&
+                     !filled(10, 20),
+                 "Semicircular needle did not point up at the midpoint") &&
+           Check(Put(gauge, style, 3) == S_OK && draw() && filled(49, 36) &&
+                     !filled(49, 13),
+                 "Circular needle did not point down at the midpoint");
+}
+
+bool CheckHost(IClassFactory2& factory) {
+    Sink sink;
+    ATL::CComPtr<IDispatch> gauge;
+    if (!Check(factory.CreateInstance(nullptr, IID_PPV_ARGS(&gauge)) == S_OK,
+               "Cannot create a Gauge for host tests")) {
+        return false;
+    }
+    ATL::CComQIPtr<IViewObject> view(gauge);
+    ATL::CComQIPtr<IOleWindow> ole_window(gauge);
+    ATL::CComQIPtr<IConnectionPointContainer> container(gauge);
+    ATL::CComPtr<IConnectionPoint> events;
+    DWORD cookie = 0;
+    if (!Check(view && ole_window && container &&
+                   container->FindConnectionPoint(events_id, &events) == S_OK &&
+                   events->Advise(&sink, &cookie) == S_OK,
+               "Gauge view or event connection is missing")) {
+        return false;
+    }
+    const bool drawn = CheckDrawing(*gauge, *view);
+    const HWND parent =
+        CreateWindowExW(0, L"STATIC", L"", WS_POPUP, 0, 0, 100, 50, nullptr,
+                        nullptr, GetModuleHandleW(nullptr), nullptr);
+    ATL::CComPtr<IUnknown> host;
+    HWND control = nullptr;
+    bool attached = Check(
+        parent && ATL::AtlAxAttachControl(gauge, parent, &host) == S_OK &&
+            ole_window->GetWindow(&control) == S_OK && IsWindow(control) &&
+            Get(*gauge, DISPID_HWND, VT_I4, HandleToLong(control)),
+        "Gauge did not activate in a windowed ActiveX host");
+    if (attached) {
+        SendMessageW(control, WM_LBUTTONDOWN, MK_LBUTTON | MK_SHIFT,
+                     MAKELPARAM(12, 7));
+        SendMessageW(control, WM_LBUTTONUP, MK_SHIFT, MAKELPARAM(12, 7));
+        SendMessageW(control, WM_KEYDOWN, VK_SPACE, 0);
+        attached =
+            Check(sink.valid_mouse_down && sink.clicks == 1 && sink.keys == 1,
+                  "Hosted input did not reach the Gauge event sink") &&
+            Check(Put(*gauge, DISPID_ENABLED, 0) == S_OK &&
+                      !IsWindowEnabled(control),
+                  "Enabled did not affect the hosted control window");
+    }
+    if (parent) {
+        DestroyWindow(parent);
+    }
+    return Check(events->Unadvise(cookie) == S_OK, "Unadvise failed") &&
+           drawn && attached;
+}
+
+bool CheckServer(HMODULE module, std::wstring_view test) {
     using GetFactory = HRESULT(STDAPICALLTYPE*)(REFCLSID, REFIID, void**);
     using CanUnload = HRESULT(STDAPICALLTYPE*)();
     const auto get_factory = reinterpret_cast<GetFactory>(
@@ -315,8 +453,14 @@ bool CheckServer(HMODULE module, bool persistence) {
                "Gauge class factory is missing")) {
         return false;
     }
-    const bool result =
-        persistence ? CheckPersistence(*factory) : CheckAutomation(*factory);
+    bool result = false;
+    if (test == L"persistence") {
+        result = CheckPersistence(*factory);
+    } else if (test == L"host") {
+        result = CheckHost(*factory);
+    } else {
+        result = CheckAutomation(*factory);
+    }
     factory.Release();
     return Check(can_unload() == S_OK, "Gauge server remained locked") &&
            result;
@@ -331,7 +475,7 @@ int wmain(int argc, wchar_t** argv) {
     const HMODULE module = LoadLibraryW(argv[1]);
     const bool result =
         Check(module != nullptr, "Could not load gauge32.ocx") &&
-        CheckServer(module, argc == 3);
+        CheckServer(module, argc == 3 ? argv[2] : L"automation");
     if (module) {
         FreeLibrary(module);
     }

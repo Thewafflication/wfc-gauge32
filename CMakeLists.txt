@@ -40,6 +40,7 @@ add_library(
   src/dllmain.cpp
   src/gauge.cpp
   src/persistence.cpp
+  src/view.cpp
   src/gauge32.def
   src/gauge32.idl
   "${CMAKE_CURRENT_BINARY_DIR}/version.rc"
@@ -96,5 +97,13 @@ if(BUILD_TESTING)
   set_tests_properties(
     "${wfc_gauge32_test_prefix}TC-0003-gauge-persistence"
     PROPERTIES LABELS "gauge32;persistence" TIMEOUT 30
+  )
+  add_test(
+    NAME "${wfc_gauge32_test_prefix}TC-0004-gauge-host"
+    COMMAND wfc_gauge32_test "$<TARGET_FILE:wfc_gauge32>" host
+  )
+  set_tests_properties(
+    "${wfc_gauge32_test_prefix}TC-0004-gauge-host"
+    PROPERTIES LABELS "gauge32;host" TIMEOUT 30
   )
 endif()

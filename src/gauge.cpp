@@ -45,7 +45,7 @@ HRESULT ReportPropertyError(HRESULT hr, EXCEPINFO* error) {
 
 Gauge::Gauge() {
     m_bWindowOnly = TRUE;
-    m_sizeNatural = m_sizeExtent = {2646, 1323};
+    m_sizeNatural = m_sizeExtent = default_extent;
 }
 
 STDMETHODIMP Gauge::GetTypeInfoCount(UINT* count) {
@@ -392,8 +392,11 @@ HRESULT Gauge::CallMethod(DISPID member) {
     return S_OK;
 }
 
-void Gauge::PropertyChanged(DISPID) {
+void Gauge::PropertyChanged(DISPID member) {
     SetDirty(TRUE);
+    if (member == picture || member == autosize) {
+        FitToPicture();
+    }
     FireViewChange();
 }
 
@@ -412,20 +415,6 @@ void Gauge::FireEvent(DISPID member, VARIANT* args, UINT count) {
                          &parameters, nullptr, nullptr, nullptr);
         }
     }
-}
-
-HRESULT Gauge::OnDraw(ATL_DRAWINFO& draw) {
-    const auto bounds = *draw.prcBounds;
-    COLORREF color = RGB(255, 255, 255);
-    OleTranslateColor(state_.background, nullptr, &color);
-    const HBRUSH brush = CreateSolidBrush(color);
-    if (!brush) {
-        return E_OUTOFMEMORY;
-    }
-    const RECT rect{bounds.left, bounds.top, bounds.right, bounds.bottom};
-    FillRect(draw.hdcDraw, &rect, brush);
-    DeleteObject(brush);
-    return S_OK;
 }
 
 OBJECT_ENTRY_AUTO(class_id, Gauge)

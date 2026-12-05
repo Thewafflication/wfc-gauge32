@@ -7,7 +7,6 @@ namespace {
 
 constexpr LONG stream_version = 0x10000;
 constexpr LONG stock_properties = 0x49;
-constexpr SIZEL default_extent{2646, 1323};
 
 struct StreamExchange {
     IStream& stream;

@@ -27,6 +27,7 @@ constexpr DISPID picture = 11;
 constexpr DISPID needle_width = 12;
 constexpr DISPID mouse_icon = 13;
 constexpr DISPID change_event = 1;
+inline constexpr SIZEL default_extent{2646, 1323};
 
 struct GaugeState {
     OLE_COLOR foreground = RGB(0, 0, 0);
@@ -115,6 +116,11 @@ public:
     END_CONNECTION_POINT_MAP()
 
     BEGIN_MSG_MAP(Gauge)
+    MESSAGE_HANDLER(WM_CREATE, OnCreate)
+    MESSAGE_HANDLER(WM_SETCURSOR, OnSetCursor)
+    MESSAGE_HANDLER(WM_CAPTURECHANGED, OnCaptureChanged)
+    MESSAGE_RANGE_HANDLER(WM_MOUSEMOVE, WM_MBUTTONDBLCLK, OnMouse)
+    MESSAGE_RANGE_HANDLER(WM_KEYDOWN, WM_SYSCHAR, OnKey)
     CHAIN_MSG_MAP(ATL::CComControl<Gauge>)
     DEFAULT_REFLECTION_HANDLER()
     END_MSG_MAP()
@@ -150,8 +156,16 @@ private:
     void PropertyChanged(DISPID member);
     void FireEvent(DISPID member, VARIANT* args = nullptr, UINT count = 0);
     void SetState(const GaugeState& state, SIZEL extent);
+    void FitToPicture();
+    LRESULT OnCreate(UINT, WPARAM, LPARAM, BOOL& handled);
+    LRESULT OnSetCursor(UINT, WPARAM, LPARAM details, BOOL& handled);
+    LRESULT OnCaptureChanged(UINT, WPARAM, LPARAM, BOOL& handled);
+    LRESULT OnMouse(UINT message, WPARAM state, LPARAM position, BOOL& handled);
+    LRESULT OnKey(UINT message, WPARAM key, LPARAM details, BOOL& handled);
 
     GaugeState state_;
+    short pressed_buttons_ = 0;
+    bool double_click_ = false;
 };
 
 }  // namespace wfc::gauge
