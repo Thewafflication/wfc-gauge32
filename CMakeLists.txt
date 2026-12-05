@@ -1,0 +1,66 @@
+cmake_minimum_required(VERSION 3.28)
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+  project(wfc-gauge32 LANGUAGES CXX)
+  if(NOT WIN32)
+    message(FATAL_ERROR "The gauge32.ocx build requires a Windows toolchain")
+  endif()
+  include(CTest)
+endif()
+
+if(NOT WIN32)
+  return()
+endif()
+
+enable_language(RC)
+include("${CMAKE_CURRENT_SOURCE_DIR}/wsp/tools/cmake/WspBuild.cmake")
+
+file(
+  STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION"
+  WFC_LIB_VERSION
+  LIMIT_COUNT 1
+)
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/TARGET" WFC_LIB_TARGET LIMIT_COUNT 1)
+string(REPLACE "." ";" version_parts "${WFC_LIB_VERSION}")
+list(GET version_parts 0 WFC_LIB_VERSION_MAJOR)
+list(GET version_parts 1 WFC_LIB_VERSION_MINOR)
+list(GET version_parts 2 WFC_LIB_VERSION_PATCH)
+set(WFC_LIB_NAME wfcgauge32)
+set(WFC_LIB_FILE gauge32.ocx)
+set(WFC_LIB_DESCRIPTION "WFC GAUGE32.OCX compatibility library")
+configure_file(version.rc.in version.rc @ONLY)
+
+add_library(
+  wfc_gauge32
+  MODULE
+  src/dllmain.cpp
+  "${CMAKE_CURRENT_BINARY_DIR}/version.rc"
+)
+set_target_properties(
+  wfc_gauge32
+  PROPERTIES OUTPUT_NAME gauge32 PREFIX "" SUFFIX ".ocx"
+)
+target_compile_features(wfc_gauge32 PRIVATE cxx_std_20)
+wsp_apply_build_baseline(wfc_gauge32)
+
+if(BUILD_TESTING)
+  add_executable(wfc_gauge32_smoke_test tests/dll_smoke_test.cpp)
+  target_compile_features(wfc_gauge32_smoke_test PRIVATE cxx_std_20)
+  wsp_apply_build_baseline(wfc_gauge32_smoke_test)
+  target_link_libraries(wfc_gauge32_smoke_test PRIVATE version)
+  add_dependencies(wfc_gauge32_smoke_test wfc_gauge32)
+  if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    set(wfc_gauge32_test_prefix "")
+  else()
+    set(wfc_gauge32_test_prefix "wfc-gauge32-")
+  endif()
+  add_test(
+    NAME "${wfc_gauge32_test_prefix}TC-0001-ocx-smoke"
+    COMMAND
+      wfc_gauge32_smoke_test "$<TARGET_FILE:wfc_gauge32>" gauge32.ocx
+      "${WFC_LIB_VERSION}" "${WFC_LIB_TARGET}"
+  )
+  set_tests_properties(
+    "${wfc_gauge32_test_prefix}TC-0001-ocx-smoke"
+    PROPERTIES LABELS "gauge32;smoke" TIMEOUT 30
+  )
+endif()

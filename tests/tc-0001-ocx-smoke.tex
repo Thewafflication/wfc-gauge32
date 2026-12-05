@@ -1,0 +1,24 @@
+\documentclass[letterpaper]{article}
+\input{wsp/testing/test-case-library.tex}
+\begin{document}
+
+\def\TCID{TC-0001}
+\def\TCTitle{Windows OCX smoke test}
+\def\TCPurpose{Verify the output filename and load and unload the DLL.}
+\def\TCPriority{\TCPriorityHigh}
+\def\TCRequirementRef{REQ-0001}
+\def\TCDesignRef{CMake target and version resource.}
+\def\TCFeatureRef{\texttt{tests/dll\_smoke\_test.cpp}.}
+\def\TCTestTechnique{Black-box test of the built DLL.}
+\def\TCPreconditions{The library and smoke test are built.}
+\def\TCEnvironment{Windows, matching the built DLL architecture.}
+\def\TCAssumptions{The build directory is accessible to the test process.}
+\def\TCInputData{The DLL path and expected filename, version and target.}
+\def\TCInitialState{Start a new test process.}
+\def\TCProcedure{Run CTest. Check the filename and version, then load
+and unload the library.}
+\def\TCExpectedResult{CTest reports success for TC-0001.}
+\def\TCPostConditions{The library is unloaded.}
+\TCTemplate
+
+\end{document}
