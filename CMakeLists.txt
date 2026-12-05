@@ -12,7 +12,9 @@ if(NOT WIN32)
 endif()
 
 enable_language(RC)
-include("${CMAKE_CURRENT_SOURCE_DIR}/wsp/tools/cmake/WspBuild.cmake")
+if(NOT COMMAND wsp_apply_build_baseline)
+  include("${CMAKE_CURRENT_SOURCE_DIR}/wsp/tools/cmake/WspBuild.cmake")
+endif()
 
 file(
   STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION"
