@@ -8,6 +8,7 @@ namespace {
 
 constexpr auto invalid_value = static_cast<HRESULT>(0x800a017c);
 constexpr auto read_only = static_cast<HRESULT>(0x800a017f);
+constexpr auto invalid_picture = static_cast<HRESULT>(0x800a01e1);
 
 HRESULT TypeInfo(REFGUID id, ITypeInfo** result) {
     if (!result) {
@@ -27,15 +28,15 @@ HRESULT EmptyPicture(IPictureDisp** result) {
 }
 
 HRESULT ReportPropertyError(HRESULT hr, EXCEPINFO* error) {
-    if (hr != invalid_value && hr != read_only) {
+    if (hr != invalid_value && hr != read_only && hr != invalid_picture) {
         return hr;
     }
     if (error) {
         *error = {};
         error->scode = hr;
         error->bstrDescription =
-            SysAllocString(hr == invalid_value ? L"Invalid Property Value"
-                                               : L"Property is read-only");
+            SysAllocString(hr == read_only ? L"Property is read-only"
+                                           : L"Invalid Property Value");
     }
     return DISP_E_EXCEPTION;
 }
@@ -45,14 +46,6 @@ HRESULT ReportPropertyError(HRESULT hr, EXCEPINFO* error) {
 Gauge::Gauge() {
     m_bWindowOnly = TRUE;
     m_sizeNatural = m_sizeExtent = {2646, 1323};
-}
-
-HRESULT Gauge::FinalConstruct() {
-    HRESULT hr = EmptyPicture(&state_.face);
-    if (SUCCEEDED(hr)) {
-        hr = EmptyPicture(&state_.cursor);
-    }
-    return hr;
 }
 
 STDMETHODIMP Gauge::GetTypeInfoCount(UINT* count) {
@@ -200,14 +193,20 @@ HRESULT Gauge::GetProperty(DISPID member, VARIANT& result) {
                     : VARIANT_FALSE;
             break;
         case picture:
-        case mouse_icon:
-            result.vt = VT_DISPATCH;
-            result.pdispVal =
-                member == picture ? state_.face.p : state_.cursor.p;
-            if (result.pdispVal) {
-                result.pdispVal->AddRef();
+        case mouse_icon: {
+            auto& image = member == picture ? state_.face : state_.cursor;
+            if (!image) {
+                const HRESULT hr = EmptyPicture(&image);
+                if (FAILED(hr)) {
+                    result.vt = VT_EMPTY;
+                    return hr;
+                }
             }
+            result.vt = VT_DISPATCH;
+            result.pdispVal = image;
+            result.pdispVal->AddRef();
             break;
+        }
         default:
             result.vt = VT_EMPTY;
             return DISP_E_MEMBERNOTFOUND;
@@ -349,9 +348,6 @@ HRESULT Gauge::SetPicture(DISPID member, const VARIANT& input) {
     ATL::CComPtr<IPictureDisp> image;
     IUnknown* object = nullptr;
     switch (copy.vt) {
-        case VT_EMPTY:
-        case VT_NULL:
-            break;
         case VT_UNKNOWN:
             object = copy.punkVal;
             break;
@@ -366,11 +362,17 @@ HRESULT Gauge::SetPicture(DISPID member, const VARIANT& input) {
         if (hr == E_NOINTERFACE) {
             return DISP_E_TYPEMISMATCH;
         }
-    } else {
-        hr = EmptyPicture(&image);
     }
     if (FAILED(hr)) {
         return hr;
+    }
+    if (member == mouse_icon && image) {
+        ATL::CComQIPtr<IPicture> cursor(image);
+        short picture_type = PICTYPE_UNINITIALIZED;
+        if (!cursor || FAILED(cursor->get_Type(&picture_type)) ||
+            (picture_type != PICTYPE_NONE && picture_type != PICTYPE_ICON)) {
+            return invalid_picture;
+        }
     }
     (member == picture ? state_.face : state_.cursor) = image;
     PropertyChanged(member);

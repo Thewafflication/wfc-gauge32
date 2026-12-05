@@ -1,0 +1,24 @@
+\documentclass[letterpaper]{article}
+\input{wsp/testing/test-case-library.tex}
+\begin{document}
+
+\def\TCID{TC-0003}
+\def\TCTitle{Gauge persistence}
+\def\TCPurpose{Verify compatibility with original Gauge persistence.}
+\def\TCPriority{\TCPriorityHigh}
+\def\TCRequirementRef{REQ-0003}
+\def\TCDesignRef{Gauge 1.00.0024 persistence formats.}
+\def\TCFeatureRef{\texttt{tests/gauge\_test.cpp}.}
+\def\TCTestTechnique{Black-box test of the built DLL.}
+\def\TCPreconditions{The OCX and test are built.}
+\def\TCEnvironment{Windows, matching the built DLL architecture.}
+\def\TCAssumptions{The build directory is accessible to the test process.}
+\def\TCInputData{The OCX path and the observed compatibility fixture.}
+\def\TCInitialState{Start a new test process.}
+\def\TCProcedure{Load an original stream, save it, then load a truncated stream.
+Save and reload the properties through a property bag.}
+\def\TCExpectedResult{CTest reports success for TC-0003.}
+\def\TCPostConditions{The library is unloaded.}
+\TCTemplate
+
+\end{document}

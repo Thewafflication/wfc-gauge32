@@ -70,6 +70,9 @@ class ATL_NO_VTABLE Gauge
       public ATL::IOleInPlaceActiveObjectImpl<Gauge>,
       public ATL::IOleInPlaceObjectWindowlessImpl<Gauge>,
       public ATL::IViewObjectExImpl<Gauge>,
+      public IPersistStreamInit,
+      public ATL::IPersistStorageImpl<Gauge>,
+      public IPersistPropertyBag,
       public ATL::IConnectionPointContainerImpl<Gauge>,
       public ATL::IPropertyNotifySinkCP<Gauge>,
       public ATL::IConnectionPointImpl<Gauge, &events_id> {
@@ -99,6 +102,10 @@ public:
     COM_INTERFACE_ENTRY(IViewObjectEx)
     COM_INTERFACE_ENTRY(IViewObject2)
     COM_INTERFACE_ENTRY(IViewObject)
+    COM_INTERFACE_ENTRY2(IPersist, IPersistStreamInit)
+    COM_INTERFACE_ENTRY(IPersistStreamInit)
+    COM_INTERFACE_ENTRY(IPersistStorage)
+    COM_INTERFACE_ENTRY(IPersistPropertyBag)
     COM_INTERFACE_ENTRY(IConnectionPointContainer)
     END_COM_MAP()
 
@@ -112,7 +119,6 @@ public:
     DEFAULT_REFLECTION_HANDLER()
     END_MSG_MAP()
 
-    HRESULT FinalConstruct();
     HRESULT OnDraw(ATL_DRAWINFO& draw);
 
     STDMETHOD(GetTypeInfoCount)(UINT* count) override;
@@ -124,6 +130,15 @@ public:
                       UINT* bad_arg) override;
     STDMETHOD(GetClassInfo)(ITypeInfo** info) override;
     STDMETHOD(GetGUID)(DWORD kind, GUID* result) override;
+    STDMETHOD(GetClassID)(CLSID* id) override;
+    STDMETHOD(IsDirty)() override;
+    STDMETHOD(InitNew)() override;
+    STDMETHOD(Load)(IStream* stream) override;
+    STDMETHOD(Save)(IStream* stream, BOOL clear_dirty) override;
+    STDMETHOD(GetSizeMax)(ULARGE_INTEGER* size) override;
+    STDMETHOD(Load)(IPropertyBag* bag, IErrorLog* log) override;
+    STDMETHOD(Save)(IPropertyBag* bag, BOOL clear_dirty,
+                    BOOL save_all) override;
 
 private:
     HRESULT GetProperty(DISPID member, VARIANT& result);
@@ -134,6 +149,7 @@ private:
     HRESULT CallMethod(DISPID member);
     void PropertyChanged(DISPID member);
     void FireEvent(DISPID member, VARIANT* args = nullptr, UINT count = 0);
+    void SetState(const GaugeState& state, SIZEL extent);
 
     GaugeState state_;
 };

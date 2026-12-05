@@ -79,3 +79,19 @@ and `StyleConstants` have four entries each.
   the custom pointer value 99 and rejects negative values.
 - `Enabled` defaults to true, `Autosize` to false, `BackColor` to white,
   and `ForeColor` to black. Assigning `hWnd` returns VB error 383.
+- `Picture` and `MouseIcon` expose standard OLE pictures. Assigning a
+  bitmap to `MouseIcon` returns VB error 481.
+
+## Observed persistence
+
+The original `IPersistStreamInit` stream starts with version `0x10000`,
+the extent in HIMETRIC, and the stock property flags `0x49`. Scalar
+properties follow, then the face picture and mouse icon. Each image has
+a one-byte presence marker and, when present, a standard OLE picture
+stream. TC-0003 uses the original default and bitmap streams and checks
+that the control can load and save both byte for byte.
+
+The original also exposes `IPersistStorage` and `IPersistPropertyBag`.
+Its property bag uses `_Version`, `_ExtentX`, `_ExtentY`, `_StockProps`,
+and the named Gauge properties. Boolean values use `VT_BOOL`. Gauge
+dimensions, ranges, style, and cursor values use `VT_I2` in this format.
