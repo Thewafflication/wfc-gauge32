@@ -4,7 +4,7 @@ Standalone WFC compatibility project for `GAUGE32.OCX`.
 
 ## Status
 
-Version `0.1.0` implements the Gauge control and its property page.
+Version `1.0.0` implements the Gauge control and its property page.
 The Windows build produces `gauge32.ocx` with `GaugeLib 1.0` Automation,
 four gauge styles, input events, and legacy stream and property-bag
 persistence. See the [compatibility inventory](COMPATIBILITY.md) for
@@ -66,3 +66,15 @@ and host architecture. Gauge uses the original `GaugeLib` class IDs.
 The automated fixtures exercise the x64 control. The x86 and ARM64
 jobs are defined in GitHub Actions. A VB6 IDE project and saved form are
 still needed for end-to-end VB6 verification.
+
+## WPM package
+
+The signed `wfc-gauge32` package carries x86, x64, and ARM64 builds.
+Install it with WPM using the release repository and the WFC release
+signing key.
+
+```powershell
+wpm repo add https://github.com/Thewafflication/wfc-gauge32/releases/latest/download
+wpm update
+wpm install wfc-gauge32
+```

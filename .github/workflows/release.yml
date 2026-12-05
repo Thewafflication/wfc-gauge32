@@ -1,0 +1,32 @@
+name: Release
+
+on:
+  push:
+    tags: ['[0-9]*']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build an unsigned package without publishing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    uses: Thewafflication/wfc/.github/workflows/library-release.yml@master
+    with:
+      library: gauge32
+      dry_run: ${{ inputs.dry_run == true }}
+    secrets:
+      WPM_RELEASE_PRIVATE_KEY: ${{ secrets.WPM_PRIVATE_RELEASE_KEY }}
+
+  publish:
+    needs: release
+    if: ${{ !inputs.dry_run && startsWith(github.ref, 'refs/tags/') }}
+    permissions:
+      contents: write
+    uses: Thewafflication/wfc/.github/workflows/library-publish.yml@master
+    with:
+      library: gauge32
