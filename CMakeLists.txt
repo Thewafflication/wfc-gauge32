@@ -27,12 +27,20 @@ list(GET version_parts 2 WFC_LIB_VERSION_PATCH)
 set(WFC_LIB_NAME wfcgauge32)
 set(WFC_LIB_FILE gauge32.ocx)
 set(WFC_LIB_DESCRIPTION "WFC GAUGE32.OCX compatibility library")
+set(GAUGE32_TLB "${CMAKE_CURRENT_BINARY_DIR}/gauge32.tlb")
+set_source_files_properties(
+  src/gauge32.idl
+  PROPERTIES VS_SETTINGS "TypeLibraryName=${GAUGE32_TLB}"
+)
 configure_file(version.rc.in version.rc @ONLY)
 
 add_library(
   wfc_gauge32
   MODULE
   src/dllmain.cpp
+  src/gauge.cpp
+  src/gauge32.def
+  src/gauge32.idl
   "${CMAKE_CURRENT_BINARY_DIR}/version.rc"
 )
 set_target_properties(
@@ -40,6 +48,8 @@ set_target_properties(
   PROPERTIES OUTPUT_NAME gauge32 PREFIX "" SUFFIX ".ocx"
 )
 target_compile_features(wfc_gauge32 PRIVATE cxx_std_20)
+target_compile_definitions(wfc_gauge32 PRIVATE NOMINMAX UNICODE _UNICODE)
+target_link_libraries(wfc_gauge32 PRIVATE ole32 oleaut32 uuid)
 wsp_apply_build_baseline(wfc_gauge32)
 
 if(BUILD_TESTING)
@@ -62,5 +72,20 @@ if(BUILD_TESTING)
   set_tests_properties(
     "${wfc_gauge32_test_prefix}TC-0001-ocx-smoke"
     PROPERTIES LABELS "gauge32;smoke" TIMEOUT 30
+  )
+
+  add_executable(wfc_gauge32_test tests/gauge_test.cpp)
+  target_compile_features(wfc_gauge32_test PRIVATE cxx_std_20)
+  target_compile_definitions(wfc_gauge32_test PRIVATE NOMINMAX UNICODE _UNICODE)
+  target_link_libraries(wfc_gauge32_test PRIVATE ole32 oleaut32 uuid)
+  wsp_apply_build_baseline(wfc_gauge32_test)
+  add_dependencies(wfc_gauge32_test wfc_gauge32)
+  add_test(
+    NAME "${wfc_gauge32_test_prefix}TC-0002-gauge-automation"
+    COMMAND wfc_gauge32_test "$<TARGET_FILE:wfc_gauge32>"
+  )
+  set_tests_properties(
+    "${wfc_gauge32_test_prefix}TC-0002-gauge-automation"
+    PROPERTIES LABELS "gauge32;automation" TIMEOUT 30
   )
 endif()

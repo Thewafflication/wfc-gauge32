@@ -1,0 +1,24 @@
+\documentclass[letterpaper]{article}
+\input{wsp/testing/test-case-library.tex}
+\begin{document}
+
+\def\TCID{TC-0002}
+\def\TCTitle{Gauge Automation}
+\def\TCPurpose{Exercise COM activation, type information and range properties.}
+\def\TCPriority{\TCPriorityHigh}
+\def\TCRequirementRef{REQ-0002}
+\def\TCDesignRef{GaugeLib 1.0 and the Gauge class.}
+\def\TCFeatureRef{\texttt{tests/gauge\_test.cpp}.}
+\def\TCTestTechnique{Black-box test of the built DLL.}
+\def\TCPreconditions{The OCX and test are built.}
+\def\TCEnvironment{Windows, matching the built DLL architecture.}
+\def\TCAssumptions{The build directory is accessible to the test process.}
+\def\TCInputData{The OCX path and the observed compatibility fixture.}
+\def\TCInitialState{Start a new test process.}
+\def\TCProcedure{Activate Gauge and verify its type information. Change range values
+and observe property errors, values and events.}
+\def\TCExpectedResult{CTest reports success for TC-0002.}
+\def\TCPostConditions{The library is unloaded.}
+\TCTemplate
+
+\end{document}

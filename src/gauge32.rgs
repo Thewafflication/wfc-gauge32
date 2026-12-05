@@ -1,0 +1,29 @@
+HKCR
+{
+    GaugeLib.Gauge.1 = s 'WFC Gauge Control'
+    {
+        CLSID = s '{7A080CC5-26E2-101B-AEBD-04021C009402}'
+    }
+    GaugeLib.Gauge = s 'WFC Gauge Control'
+    {
+        CLSID = s '{7A080CC5-26E2-101B-AEBD-04021C009402}'
+        CurVer = s 'GaugeLib.Gauge.1'
+    }
+    NoRemove CLSID
+    {
+        ForceRemove {7A080CC5-26E2-101B-AEBD-04021C009402} =
+            s 'WFC Gauge Control'
+        {
+            ProgID = s 'GaugeLib.Gauge.1'
+            VersionIndependentProgID = s 'GaugeLib.Gauge'
+            InprocServer32 = s '%MODULE%'
+            {
+                val ThreadingModel = s 'Apartment'
+            }
+            TypeLib = s '{7A080CC8-26E2-101B-AEBD-04021C009402}'
+            Version = s '1.0'
+            Control
+            Insertable
+        }
+    }
+}

@@ -4,8 +4,7 @@
 
 At WFC `fb74f34`, `GAUGE32.OCX`, `GaugeLib`, and `Gauge` are absent
 from the evaluator source and the library submodule list. The standalone
-OCX passes TC-0001 as a loadable placeholder. COM activation and control
-behavior remain pending.
+OCX implements COM activation and the Gauge automation surface.
 
 ## Microsoft reference
 
@@ -26,8 +25,10 @@ releases.
 | Type library resource | `TYPELIB` ID `1`, SLTG format, 8,564 bytes |
 | Type library SHA-256 | `183CFA7D47A632D665A67A54321DDA7182E0C4055E084CC276248F2B37D1D376` |
 
-The inventory comes from extracting the PE resource and reading it with
-Wine `winedump`. The original control was neither loaded nor registered.
+Wine `winedump` identified the embedded SLTG resource. A 32-bit Windows
+Automation reader verified the types, and an isolated COM probe used the
+license supplied on the disc to observe runtime behavior. The reference
+OCX was never registered.
 
 ## COM surface
 
@@ -65,9 +66,16 @@ and `StyleConstants` have four entries each.
 `_DGauge` exposes two methods, `Refresh` (DISPID -550) and `AboutBox`
 (DISPID -552).
 
-## Next reference fixture
+## Observed automation behavior
 
-Capture the dispatch signatures and property access flags. Use a 32-bit
-ActiveX host to record defaults and boundary behavior for `Min`, `Max`,
-and `Value`, including when `Change` fires. Use those observations to
-build the first activation and automation regression tests.
+- `Min`, `Max`, and `Value` are signed 16-bit properties with defaults
+  of `0`, `100`, and `0`. A valid range has `0 <= Min < Max`.
+- Changing a bound clamps `Value` to the new range. `Change` fires when
+  the effective value changes. A direct out-of-range assignment clamps
+  `Value` and returns VB error 380 without firing `Change`.
+- The four inner offsets default to 5. Negative offsets return VB error
+  380. `NeedleWidth` also rejects zero and defaults to 1.
+- `Style` accepts 0 through 3. `MousePointer` maps values above 15 to
+  the custom pointer value 99 and rejects negative values.
+- `Enabled` defaults to true, `Autosize` to false, `BackColor` to white,
+  and `ForeColor` to black. Assigning `hWnd` returns VB error 383.

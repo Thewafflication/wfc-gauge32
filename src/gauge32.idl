@@ -1,0 +1,113 @@
+import "ocidl.idl";
+
+[
+    uuid(7A080CC8-26E2-101B-AEBD-04021C009402),
+    version(1.0),
+    helpstring("WFC Gauge Control")
+]
+library GaugeLib {
+    importlib("stdole2.tlb");
+
+    typedef enum {
+        gauDefault = 0,
+        gauArrow = 1,
+        gauCross = 2,
+        gauIBeam = 3,
+        gauIcon = 4,
+        gauSize = 5,
+        gauSizeNESW = 6,
+        gauSizeNS = 7,
+        gauSizeNWSE = 8,
+        gauSizeEW = 9,
+        gauUpArrow = 10,
+        gauHourglass = 11,
+        gauNoDrop = 12,
+        gauArrowHourglass = 13,
+        gauArrowQuestion = 14,
+        gauSizeAll = 15,
+        gauCustom = 99
+    } MousePointerConstants;
+
+    typedef [hidden] enum {
+        _Default = 0,
+        _Arrow = 1,
+        _Cross = 2,
+        _IBeam = 3,
+        _Icon = 4,
+        _Size = 5,
+        _SizeNESW = 6,
+        _SizeNS = 7,
+        _SizeNWSE = 8,
+        _SizeEW = 9,
+        _UpArrow = 10,
+        _Hourglass = 11,
+        _NoDrop = 12,
+        _ArrowHourglass = 13,
+        _ArrowQuestion = 14,
+        _SizeAll = 15,
+        _Custom = 99
+    } enumMousePointerConstants;
+
+    typedef [hidden] enum {
+        _Horiz = 0,
+        _Vert = 1,
+        _Semi = 2,
+        _Full = 3
+    } EnumStyleConstants;
+
+    typedef enum {
+        gauHoriz = 0,
+        gauVert = 1,
+        gauSemi = 2,
+        gauFull = 3
+    } StyleConstants;
+
+    [uuid(7A080CC6-26E2-101B-AEBD-04021C009402), hidden, nonextensible]
+    dispinterface _DGauge {
+        properties:
+            [id(2)] short InnerTop;
+            [id(3)] short InnerLeft;
+            [id(4)] short InnerRight;
+            [id(5)] short InnerBottom;
+            [id(6)] short Min;
+            [id(7)] short Max;
+            [id(8)] short Value;
+            [id(9)] EnumStyleConstants Style;
+            [id(10)] VARIANT_BOOL Autosize;
+            [id(11)] IPictureDisp* Picture;
+            [id(12)] short NeedleWidth;
+            [id(-514), bindable, requestedit] VARIANT_BOOL Enabled;
+            [id(-501), bindable, requestedit] OLE_COLOR BackColor;
+            [id(-513), bindable, requestedit] OLE_COLOR ForeColor;
+            [id(1)] enumMousePointerConstants MousePointer;
+            [id(13)] IPictureDisp* MouseIcon;
+            [id(-515)] OLE_HANDLE hWnd;
+        methods:
+            [id(-550)] void Refresh();
+            [id(-552), hidden] void AboutBox();
+    };
+
+    [uuid(7A080CC7-26E2-101B-AEBD-04021C009402)]
+    dispinterface _DGaugeEvents {
+        properties:
+        methods:
+            [id(1)] void Change();
+            [id(-600)] void Click();
+            [id(-601)] void DblClick();
+            [id(-602)] void KeyDown(short* KeyCode, short Shift);
+            [id(-603)] void KeyPress(short* KeyAscii);
+            [id(-604)] void KeyUp(short* KeyCode, short Shift);
+            [id(-605)] void MouseDown(short Button, short Shift,
+                                      OLE_XPOS_PIXELS X, OLE_YPOS_PIXELS Y);
+            [id(-606)] void MouseMove(short Button, short Shift,
+                                      OLE_XPOS_PIXELS X, OLE_YPOS_PIXELS Y);
+            [id(-607)] void MouseUp(short Button, short Shift,
+                                    OLE_XPOS_PIXELS X, OLE_YPOS_PIXELS Y);
+    };
+
+    [uuid(7A080CC5-26E2-101B-AEBD-04021C009402), control, licensed]
+    coclass Gauge {
+        [default] dispinterface _DGauge;
+        [default, source] dispinterface _DGaugeEvents;
+    };
+};

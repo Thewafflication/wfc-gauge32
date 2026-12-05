@@ -4,14 +4,15 @@ Standalone WFC compatibility project for `GAUGE32.OCX`.
 
 ## Status
 
-The Windows build produces `gauge32.ocx`. The DLL is a loadable
-placeholder with a version resource. The original Visual Basic 6 media
-provided MicroHelp Gauge `1.00.0024`. Its class, interfaces, and dispatch
-members are documented in [COMPATIBILITY.md](COMPATIBILITY.md).
+The Windows build produces `gauge32.ocx` with the Gauge class factory,
+embedded `GaugeLib 1.0` type library, and Automation properties. The
+[compatibility inventory](COMPATIBILITY.md) records the interface and
+behavior observed on MicroHelp Gauge `1.00.0024`.
 
 ## Build and test
 
-Use Windows with MSVC, CMake 3.28 or later, PowerShell 7, and Python.
+Use Windows with Visual Studio C++ and ATL, the Windows SDK, CMake 3.28
+or later, PowerShell 7, and Python.
 
 ```powershell
 git submodule update --init
@@ -21,19 +22,18 @@ pre-commit install
 ```
 
 Plain `git commit` runs WSP lint, builds x64 Debug into
-`out/build/Debug/gauge32.ocx`, and runs the DLL smoke test. The gate writes
+`out/build/Debug/gauge32.ocx`, and runs the tests. The gate writes
 its log to `out/test-progress.log`. GitHub Actions defines Windows x86,
 x64, and ARM64 jobs.
 
-WSP and WCRT are pinned to the same revisions as WFC. The placeholder
-uses WSP build and verification rules. WCRT source is available for
-runtime work as the control is implemented.
+WSP and WCRT are pinned to the same revisions as WFC. The repository
+uses the WSP build and verification rules.
 
 ## Milestones
 
 1. **Reference inventory (complete).** Record the version, hash, COM
    identifiers, and dispatch member names and IDs from the original disc.
-2. **COM activation and automation (next).** Capture property and event
-   signatures, then implement class activation and test range properties.
-3. **Visual and event behavior (planned).** Verify the four gauge styles,
+2. **COM activation and automation (complete).** Implement the original
+   class and dispatch interfaces and test the range properties.
+3. **Visual and event behavior (next).** Verify the four gauge styles,
    persistence, and event delivery in an ActiveX host.
