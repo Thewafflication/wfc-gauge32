@@ -101,6 +101,17 @@ HRESULT Put(IDispatch& gauge, DISPID id, LONG number) {
     return hr;
 }
 
+bool ExpectPut(IDispatch& gauge, DISPID id, LONG number, HRESULT expected) {
+    const HRESULT actual = Put(gauge, id, number);
+    if (actual == expected) {
+        return true;
+    }
+    std::cerr << "Setting DISPID " << id << " to " << number << " returned 0x"
+              << std::hex << actual << " instead of 0x" << expected << std::dec
+              << '\n';
+    return false;
+}
+
 bool Get(IDispatch& gauge, DISPID id, VARTYPE type, LONG expected) {
     ATL::CComVariant result;
     DISPPARAMS no_args{};
@@ -108,7 +119,13 @@ bool Get(IDispatch& gauge, DISPID id, VARTYPE type, LONG expected) {
         gauge.Invoke(id, IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_PROPERTYGET,
                      &no_args, &result, nullptr, nullptr);
     const LONG actual = result.vt == VT_I2 ? result.iVal : result.lVal;
-    return hr == S_OK && result.vt == type && actual == expected;
+    if (hr == S_OK && result.vt == type && actual == expected) {
+        return true;
+    }
+    std::cerr << "Reading DISPID " << id << " returned " << actual << " (VT "
+              << result.vt << ", HRESULT 0x" << std::hex << hr << std::dec
+              << ") instead of " << expected << " (VT " << type << ")\n";
+    return false;
 }
 
 bool CheckAutomation(IClassFactory2& factory) {
@@ -181,11 +198,16 @@ bool CheckAutomation(IClassFactory2& factory) {
                   Put(*gauge, maximum, 60) == S_OK &&
                   Get(*gauge, value, VT_I2, 60) && sink.changes == 2,
               "Valid value changes did not fire the expected events") &&
-        Check(Put(*gauge, value, -1) == invalid &&
-                  Get(*gauge, value, VT_I2, 0) && sink.changes == 2 &&
-                  Put(*gauge, minimum, 60) == invalid &&
+        Check(ExpectPut(*gauge, value, -1, invalid),
+              "A negative value must report VB error 380") &&
+        Check(Get(*gauge, value, VT_I2, 0) && sink.changes == 2,
+              "A negative value must clamp to Min without firing Change") &&
+        Check(ExpectPut(*gauge, value, 61, invalid) &&
+                  Get(*gauge, value, VT_I2, 60) && sink.changes == 2,
+              "A value above Max must clamp and report VB error 380") &&
+        Check(ExpectPut(*gauge, minimum, 60, invalid) &&
                   Get(*gauge, minimum, VT_I2, 0),
-              "Invalid input differs from original range behavior") &&
+              "Min equal to Max must report VB error 380 and keep Min") &&
         Check(Put(*gauge, style, 3) == S_OK && Get(*gauge, style, VT_I4, 3) &&
                   Put(*gauge, style, 4) == invalid &&
                   Put(*gauge, needle_width, 0) == invalid &&

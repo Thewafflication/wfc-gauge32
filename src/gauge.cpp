@@ -314,29 +314,30 @@ HRESULT Gauge::SetNumber(DISPID member, short input) {
     return S_OK;
 }
 
-HRESULT Gauge::SetRange(DISPID member, short input) {
-    const short old_value = state_.current;
+HRESULT Gauge::SetRange(DISPID member, LONG input) {
+    const LONG old_value = state_.current;
     if (member == minimum) {
         if (input < 0 || input >= state_.max) {
             return invalid_value;
         }
-        state_.min = input;
+        state_.min = static_cast<short>(input);
     } else if (member == maximum) {
         if (input <= state_.min) {
             return invalid_value;
         }
-        state_.max = input;
+        state_.max = static_cast<short>(input);
     }
-    const short requested = member == value ? input : old_value;
-    state_.current = std::clamp(requested, state_.min, state_.max);
-    const bool valid = member != value || requested == state_.current;
-    if (member != value || old_value != state_.current) {
+    const LONG requested = member == value ? input : old_value;
+    const LONG clamped = std::clamp<LONG>(requested, state_.min, state_.max);
+    state_.current = static_cast<short>(clamped);
+    const bool valid = requested == clamped;
+    if (member != value || old_value != clamped) {
         PropertyChanged(member);
     }
-    if (valid && old_value != state_.current) {
+    if ((member != value || valid) && old_value != clamped) {
         FireEvent(change_event);
     }
-    return valid ? S_OK : invalid_value;
+    return member == value && !valid ? invalid_value : S_OK;
 }
 
 HRESULT Gauge::SetPicture(DISPID member, const VARIANT& input) {
