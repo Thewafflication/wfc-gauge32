@@ -5,8 +5,8 @@ Standalone WFC compatibility project for `GAUGE32.OCX`.
 ## Status
 
 The Windows build produces `gauge32.ocx`. The DLL is a loadable
-placeholder with a version resource. Reference capture and control
-implementation are pending.
+placeholder with a version resource. See [COMPATIBILITY.md](COMPATIBILITY.md) for reference availability.
+A reference binary and control implementation are pending.
 
 ## Build and test
 
