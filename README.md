@@ -4,7 +4,7 @@ Standalone WFC compatibility project for `GAUGE32.OCX`.
 
 ## Status
 
-Version `1.0.1` implements the Gauge control and its property page.
+Version `1.0.2` implements the Gauge control and its property page.
 The Windows build produces `gauge32.ocx` with `GaugeLib 1.0` Automation,
 four gauge styles, input events, and legacy stream and property-bag
 persistence. See the [compatibility inventory](COMPATIBILITY.md) for
