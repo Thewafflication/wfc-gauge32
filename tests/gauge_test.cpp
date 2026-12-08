@@ -111,6 +111,32 @@ bool Get(IDispatch& gauge, DISPID id, VARTYPE type, LONG expected) {
     return hr == S_OK && result.vt == type && actual == expected;
 }
 
+bool CheckRejectedRange(IDispatch& gauge, const Sink& sink, HRESULT invalid) {
+    const auto value_error = Put(gauge, value, -1);
+    if (value_error != invalid) {
+        std::cerr << "Value = -1 returned 0x" << std::hex << value_error
+                  << "; expected 0x" << invalid << '\n';
+        return false;
+    }
+    if (!Check(Get(gauge, value, VT_I2, 0),
+               "Rejected Value = -1 did not clamp Value to 0 (VT_I2)")) {
+        return false;
+    }
+    if (sink.changes != 2) {
+        std::cerr << "Rejected Value = -1 left " << sink.changes
+                  << " Change events; expected 2\n";
+        return false;
+    }
+    const auto minimum_error = Put(gauge, minimum, 60);
+    if (minimum_error != invalid) {
+        std::cerr << "Minimum = Maximum returned 0x" << std::hex
+                  << minimum_error << "; expected 0x" << invalid << '\n';
+        return false;
+    }
+    return Check(Get(gauge, minimum, VT_I2, 0),
+                 "Rejected Minimum = Maximum changed Minimum (VT_I2)");
+}
+
 bool CheckAutomation(IClassFactory2& factory) {
     Sink sink;
     ATL::CComPtr<IDispatch> gauge;
@@ -181,11 +207,7 @@ bool CheckAutomation(IClassFactory2& factory) {
                   Put(*gauge, maximum, 60) == S_OK &&
                   Get(*gauge, value, VT_I2, 60) && sink.changes == 2,
               "Valid value changes did not fire the expected events") &&
-        Check(Put(*gauge, value, -1) == invalid &&
-                  Get(*gauge, value, VT_I2, 0) && sink.changes == 2 &&
-                  Put(*gauge, minimum, 60) == invalid &&
-                  Get(*gauge, minimum, VT_I2, 0),
-              "Invalid input differs from original range behavior") &&
+        CheckRejectedRange(*gauge, sink, invalid) &&
         Check(Put(*gauge, style, 3) == S_OK && Get(*gauge, style, VT_I4, 3) &&
                   Put(*gauge, style, 4) == invalid &&
                   Put(*gauge, needle_width, 0) == invalid &&
