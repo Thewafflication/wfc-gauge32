@@ -84,21 +84,31 @@ bool Check(bool condition, const char* message) {
     return condition;
 }
 
-HRESULT Put(IDispatch& gauge, DISPID id, LONG number) {
-    ATL::CComVariant input(number);
+struct PutResult {
+    HRESULT dispatch;
+    HRESULT exception;
+    HRESULT status() const {
+        return dispatch == DISP_E_EXCEPTION ? exception : dispatch;
+    }
+};
+
+PutResult InvokePut(IDispatch& gauge, DISPID id, VARIANT& input) {
     DISPID put = DISPID_PROPERTYPUT;
     DISPPARAMS args{&input, &put, 1, 1};
     EXCEPINFO error{};
-    HRESULT hr =
+    const HRESULT hr =
         gauge.Invoke(id, IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_PROPERTYPUT,
                      &args, nullptr, &error, nullptr);
-    if (hr == DISP_E_EXCEPTION) {
-        hr = error.scode;
-    }
+    const PutResult result{hr, error.scode};
     SysFreeString(error.bstrDescription);
     SysFreeString(error.bstrSource);
     SysFreeString(error.bstrHelpFile);
-    return hr;
+    return result;
+}
+
+HRESULT Put(IDispatch& gauge, DISPID id, LONG number) {
+    ATL::CComVariant input(number);
+    return InvokePut(gauge, id, input).status();
 }
 
 bool Get(IDispatch& gauge, DISPID id, VARTYPE type, LONG expected) {
@@ -111,30 +121,42 @@ bool Get(IDispatch& gauge, DISPID id, VARTYPE type, LONG expected) {
     return hr == S_OK && result.vt == type && actual == expected;
 }
 
+bool CheckRejectedValue(IDispatch& gauge, const Sink& sink, short requested,
+                        short bound, VARTYPE type, HRESULT invalid) {
+    VARIANT input{};
+    input.vt = type;
+    if (type == VT_I2) {
+        input.iVal = requested;
+    } else {
+        input.lVal = requested;
+    }
+    const auto result = InvokePut(gauge, value, input);
+    const auto events = sink.changes;
+    const bool clamped = Get(gauge, value, VT_I2, bound);
+    if (result.dispatch == DISP_E_EXCEPTION && result.exception == invalid &&
+        clamped && events == 2) {
+        return true;
+    }
+    std::cerr << "Value = " << requested << " (VARTYPE " << type
+              << ") returned Invoke HRESULT 0x" << std::hex << result.dispatch
+              << ", EXCEPINFO.scode 0x" << result.exception << std::dec
+              << "; clamped to " << bound << ": " << clamped
+              << "; Change event count: " << events << '\n';
+    return false;
+}
+
 bool CheckRejectedRange(IDispatch& gauge, const Sink& sink, HRESULT invalid) {
-    const auto value_error = Put(gauge, value, -1);
-    if (value_error != invalid) {
-        std::cerr << "Value = -1 returned 0x" << std::hex << value_error
-                  << "; expected 0x" << invalid << '\n';
-        return false;
-    }
-    if (!Check(Get(gauge, value, VT_I2, 0),
-               "Rejected Value = -1 did not clamp Value to 0 (VT_I2)")) {
-        return false;
-    }
-    if (sink.changes != 2) {
-        std::cerr << "Rejected Value = -1 left " << sink.changes
-                  << " Change events; expected 2\n";
-        return false;
-    }
-    const auto above_max_error = Put(gauge, value, 61);
-    if (above_max_error != invalid) {
-        std::cerr << "Value = 61 returned 0x" << std::hex << above_max_error
-                  << "; expected 0x" << invalid << '\n';
-        return false;
-    }
-    if (!Check(Get(gauge, value, VT_I2, 60) && sink.changes == 2,
-               "Rejected Value = 61 did not clamp to 60 without Change")) {
+    // Run both representations even if one fails so the log can distinguish
+    // a conversion problem from range checking or error reporting.
+    const bool long_low =
+        CheckRejectedValue(gauge, sink, -1, 0, VT_I4, invalid);
+    const bool short_high =
+        CheckRejectedValue(gauge, sink, 61, 60, VT_I2, invalid);
+    const bool short_low =
+        CheckRejectedValue(gauge, sink, -1, 0, VT_I2, invalid);
+    const bool long_high =
+        CheckRejectedValue(gauge, sink, 61, 60, VT_I4, invalid);
+    if (!(long_low && short_high && short_low && long_high)) {
         return false;
     }
     const auto minimum_error = Put(gauge, minimum, 60);
