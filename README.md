@@ -10,6 +10,8 @@ four gauge styles, input events, and legacy stream and property-bag
 persistence. See the [compatibility inventory](COMPATIBILITY.md) for
 behavior measured against MicroHelp Gauge `1.00.0024`.
 The persistence loader applies the same MouseIcon type check as Automation.
+Sparse property-bag saves include the format fields and the nondefault
+properties that the original control writes.
 
 ## Build and test
 

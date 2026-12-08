@@ -339,6 +339,36 @@ bool CheckSave(IPersistStreamInit& persistence,
            data == expected;
 }
 
+bool CheckSparseBag(IDispatch& gauge, IPersistStreamInit& stream,
+                    IPersistPropertyBag& persistence) {
+    Bag defaults;
+    Bag changed;
+    Bag clean;
+    return Check(
+        stream.InitNew() == S_OK &&
+            persistence.Save(&defaults, FALSE, FALSE) == S_OK &&
+            defaults.entries.size() == 5 &&
+            defaults.entries.contains(L"_Version") &&
+            defaults.entries.contains(L"_ExtentX") &&
+            defaults.entries.contains(L"_ExtentY") &&
+            defaults.entries.contains(L"_StockProps") &&
+            defaults.entries.contains(L"NeedleWidth") &&
+            Put(gauge, value, 41) == S_OK &&
+            Put(gauge, DISPID_BACKCOLOR, 0x123456) == S_OK &&
+            persistence.Save(&changed, TRUE, FALSE) == S_OK &&
+            changed.entries.size() == 7 && changed.entries.contains(L"Value") &&
+            changed.entries.contains(L"BackColor") &&
+            stream.IsDirty() == S_FALSE &&
+            persistence.Save(&clean, FALSE, FALSE) == S_OK &&
+            clean.entries.size() == 7 && clean.entries.contains(L"Value") &&
+            stream.InitNew() == S_OK &&
+            persistence.Load(&changed, nullptr) == S_OK &&
+            Get(gauge, value, VT_I2, 41) &&
+            Get(gauge, DISPID_BACKCOLOR, VT_I4, 0x123456) &&
+            Get(gauge, maximum, VT_I2, 100),
+        "Sparse property bags did not retain only the nondefault properties");
+}
+
 bool CheckPersistence(IClassFactory2& factory) {
     ATL::CComPtr<IDispatch> gauge;
     if (!Check(factory.CreateInstance(nullptr, IID_PPV_ARGS(&gauge)) == S_OK,
@@ -390,7 +420,8 @@ bool CheckPersistence(IClassFactory2& factory) {
                      bag_persist->Load(&bag, nullptr) == STG_E_INVALIDHEADER &&
                      Get(*gauge, value, VT_I2, 30) &&
                      persist->IsDirty() == S_OK,
-                 "Rejecting a bitmap mouse icon changed the Gauge state");
+                 "Rejecting a bitmap mouse icon changed the Gauge state") &&
+           CheckSparseBag(*gauge, *persist, *bag_persist);
 }
 
 class Surface {

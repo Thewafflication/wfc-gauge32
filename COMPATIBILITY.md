@@ -96,6 +96,12 @@ The original also exposes `IPersistStorage` and `IPersistPropertyBag`.
 Its property bag uses `_Version`, `_ExtentX`, `_ExtentY`, `_StockProps`,
 and the named Gauge properties. Boolean values use `VT_BOOL`. Gauge
 dimensions, ranges, style, and cursor values use `VT_I2` in this format.
+The 32-bit reference probe called `IPersistPropertyBag::Save` with
+`fSaveAllProperties` false and true. A sparse save always wrote the
+version, extent, stock flags, and NeedleWidth. The sparse save also wrote
+nondefault Value, BackColor, and Enabled, even on a second call after
+clearing the dirty flag. A full save included the default scalar values.
+TC-0003 covers sparse and full bags and reloads the sparse result.
 The replacement also applies the Automation MouseIcon type restriction
 when loading either persistence format. TC-0003 verifies that rejecting
 a bitmap mouse icon leaves the current state and dirty flag intact.

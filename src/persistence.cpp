@@ -32,6 +32,11 @@ struct StreamExchange {
         Bytes(data);
     }
 
+    template <typename T>
+    void OptionalField(const wchar_t* name, T& data, T) {
+        Field(name, data);
+    }
+
     void Field(const wchar_t*, bool& data) {
         BYTE stored = data ? 1 : 0;
         Bytes(stored);
@@ -84,6 +89,7 @@ struct BagExchange {
     IPropertyBag& bag;
     IErrorLog* log;
     bool reading;
+    bool save_all = true;
     HRESULT status = S_OK;
 
     bool Read(const wchar_t* name, VARIANT& value) {
@@ -131,6 +137,13 @@ struct BagExchange {
         }
     }
 
+    template <typename T>
+    void OptionalField(const wchar_t* name, T& data, T baseline) {
+        if (reading || save_all || data != baseline) {
+            Field(name, data);
+        }
+    }
+
     void Field(const wchar_t* name, ATL::CComPtr<IPictureDisp>& picture) {
         if (FAILED(status)) {
             return;
@@ -174,29 +187,31 @@ HRESULT ExchangeState(Exchange& io, GaugeState& state, SIZEL& extent) {
     if (version != stream_version || (flags & ~stock_properties) != 0) {
         return STG_E_INVALIDHEADER;
     }
+    const GaugeState defaults;
     constexpr LONG foreground_present = 0x01;
     constexpr LONG background_present = 0x08;
     constexpr LONG enabled_present = 0x40;
     if ((flags & foreground_present) != 0) {
-        io.Field(L"ForeColor", state.foreground);
+        io.OptionalField(L"ForeColor", state.foreground, defaults.foreground);
     }
     if ((flags & background_present) != 0) {
-        io.Field(L"BackColor", state.background);
+        io.OptionalField(L"BackColor", state.background, defaults.background);
     }
     if ((flags & enabled_present) != 0) {
-        io.Field(L"Enabled", state.enabled);
+        io.OptionalField(L"Enabled", state.enabled, defaults.enabled);
     }
-    io.Field(L"InnerTop", state.top);
-    io.Field(L"InnerLeft", state.left);
-    io.Field(L"InnerRight", state.right);
-    io.Field(L"InnerBottom", state.bottom);
-    io.Field(L"Max", state.max);
-    io.Field(L"Min", state.min);
-    io.Field(L"Value", state.current);
-    io.Field(L"Style", state.shape);
-    io.Field(L"Autosize", state.auto_size);
+    io.OptionalField(L"InnerTop", state.top, defaults.top);
+    io.OptionalField(L"InnerLeft", state.left, defaults.left);
+    io.OptionalField(L"InnerRight", state.right, defaults.right);
+    io.OptionalField(L"InnerBottom", state.bottom, defaults.bottom);
+    io.OptionalField(L"Max", state.max, defaults.max);
+    io.OptionalField(L"Min", state.min, defaults.min);
+    io.OptionalField(L"Value", state.current, defaults.current);
+    io.OptionalField(L"Style", state.shape, defaults.shape);
+    io.OptionalField(L"Autosize", state.auto_size, defaults.auto_size);
+    // The original property bag writes NeedleWidth even at its default.
     io.Field(L"NeedleWidth", state.needle);
-    io.Field(L"MousePointer", state.pointer);
+    io.OptionalField(L"MousePointer", state.pointer, defaults.pointer);
     io.Field(L"Picture", state.face);
     io.Field(L"MouseIcon", state.cursor);
     return io.status;
@@ -312,13 +327,13 @@ STDMETHODIMP Gauge::Load(IPropertyBag* bag, IErrorLog* log) {
     return S_OK;
 }
 
-STDMETHODIMP Gauge::Save(IPropertyBag* bag, BOOL clear_dirty, BOOL) {
+STDMETHODIMP Gauge::Save(IPropertyBag* bag, BOOL clear_dirty, BOOL save_all) {
     if (!bag) {
         return E_POINTER;
     }
     GaugeState current = state_;
     SIZEL extent = m_sizeExtent;
-    BagExchange exchange{*bag, nullptr, false};
+    BagExchange exchange{*bag, nullptr, false, save_all != FALSE};
     const HRESULT hr = ExchangeState(exchange, current, extent);
     if (SUCCEEDED(hr) && clear_dirty) {
         SetDirty(FALSE);
