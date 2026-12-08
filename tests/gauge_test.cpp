@@ -96,6 +96,7 @@ PutResult InvokePut(IDispatch& gauge, DISPID id, VARIANT& input) {
     DISPID put = DISPID_PROPERTYPUT;
     DISPPARAMS args{&input, &put, 1, 1};
     EXCEPINFO error{};
+    error.scode = E_UNEXPECTED;
     const HRESULT hr =
         gauge.Invoke(id, IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_PROPERTYPUT,
                      &args, nullptr, &error, nullptr);

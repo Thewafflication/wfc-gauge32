@@ -32,11 +32,11 @@ HRESULT ReportPropertyError(HRESULT hr, EXCEPINFO* error) {
         return hr;
     }
     if (error) {
-        *error = {};
-        error->scode = hr;
-        error->bstrDescription =
+        const auto description =
             SysAllocString(hr == read_only ? L"Property is read-only"
                                            : L"Invalid Property Value");
+        *error = EXCEPINFO{0, 0,       nullptr, description, nullptr,
+                           0, nullptr, nullptr, hr};
     }
     return DISP_E_EXCEPTION;
 }
