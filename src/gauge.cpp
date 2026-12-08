@@ -355,6 +355,16 @@ HRESULT Gauge::SetRange(DISPID member, LONG input) {
     return S_OK;
 }
 
+bool Gauge::IsMouseIcon(IPictureDisp* image) {
+    if (!image) {
+        return true;
+    }
+    ATL::CComQIPtr<IPicture> cursor(image);
+    short type = PICTYPE_UNINITIALIZED;
+    return cursor && SUCCEEDED(cursor->get_Type(&type)) &&
+           (type == PICTYPE_NONE || type == PICTYPE_ICON);
+}
+
 HRESULT Gauge::SetPicture(DISPID member, const VARIANT& input) {
     ATL::CComVariant copy;
     HRESULT hr = VariantCopyInd(&copy, &input);
@@ -382,13 +392,8 @@ HRESULT Gauge::SetPicture(DISPID member, const VARIANT& input) {
     if (FAILED(hr)) {
         return hr;
     }
-    if (member == mouse_icon && image) {
-        ATL::CComQIPtr<IPicture> cursor(image);
-        short picture_type = PICTYPE_UNINITIALIZED;
-        if (!cursor || FAILED(cursor->get_Type(&picture_type)) ||
-            (picture_type != PICTYPE_NONE && picture_type != PICTYPE_ICON)) {
-            return invalid_picture;
-        }
+    if (member == mouse_icon && !IsMouseIcon(image)) {
+        return invalid_picture;
     }
     (member == picture ? state_.face : state_.cursor) = image;
     PropertyChanged(member);

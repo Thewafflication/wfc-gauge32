@@ -355,31 +355,42 @@ bool CheckPersistence(IClassFactory2& factory) {
 
     Bag bag;
     CLSID id{};
-    return Check(persist->GetClassID(&id) == S_OK && id == class_id &&
-                     persist->InitNew() == S_OK &&
-                     CheckSave(*persist, default_stream),
-                 "Fresh save stream differs from the original") &&
-           Check(LoadFixture(*persist, faceBitmap_stream) &&
-                     Get(*gauge, maximum, VT_I2, 32767) &&
-                     Get(*gauge, value, VT_I2, 500) &&
-                     Get(*gauge, style, VT_I4, 2) &&
-                     CheckSave(*persist, faceBitmap_stream),
-                 "Legacy bitmap fixture did not round-trip") &&
-           Check(LoadFixture(*persist, std::span(faceBitmap_stream).first(60),
-                             STG_E_READFAULT) &&
-                     Get(*gauge, value, VT_I2, 500) &&
-                     persist->IsDirty() == S_FALSE,
-                 "A truncated stream changed the current Gauge state") &&
-           Check(bag_persist->Save(&bag, TRUE, TRUE) == S_OK &&
-                     bag.entries.contains(L"Picture") &&
-                     bag.entries.contains(L"_ExtentX") &&
-                     bag.entries.at(L"Style").vt == VT_I2 &&
-                     Put(*gauge, value, 15) == S_OK &&
-                     persist->IsDirty() == S_OK &&
-                     bag_persist->Load(&bag, nullptr) == S_OK &&
-                     CheckSave(*persist, faceBitmap_stream) &&
-                     persist->IsDirty() == S_FALSE,
-                 "Legacy property bag did not round-trip");
+    const bool round_trip =
+        Check(persist->GetClassID(&id) == S_OK && id == class_id &&
+                  persist->InitNew() == S_OK &&
+                  CheckSave(*persist, default_stream),
+              "Fresh save stream differs from the original") &&
+        Check(LoadFixture(*persist, faceBitmap_stream) &&
+                  Get(*gauge, maximum, VT_I2, 32767) &&
+                  Get(*gauge, value, VT_I2, 500) &&
+                  Get(*gauge, style, VT_I4, 2) &&
+                  CheckSave(*persist, faceBitmap_stream),
+              "Legacy bitmap fixture did not round-trip") &&
+        Check(LoadFixture(*persist, std::span(faceBitmap_stream).first(60),
+                          STG_E_READFAULT) &&
+                  Get(*gauge, value, VT_I2, 500) &&
+                  persist->IsDirty() == S_FALSE,
+              "A truncated stream changed the current Gauge state") &&
+        Check(bag_persist->Save(&bag, TRUE, TRUE) == S_OK &&
+                  bag.entries.contains(L"Picture") &&
+                  bag.entries.contains(L"_ExtentX") &&
+                  bag.entries.at(L"Style").vt == VT_I2 &&
+                  Put(*gauge, value, 15) == S_OK &&
+                  persist->IsDirty() == S_OK &&
+                  bag_persist->Load(&bag, nullptr) == S_OK &&
+                  CheckSave(*persist, faceBitmap_stream) &&
+                  persist->IsDirty() == S_FALSE,
+              "Legacy property bag did not round-trip");
+    if (!round_trip) {
+        return false;
+    }
+
+    bag.entries[L"MouseIcon"] = bag.entries.at(L"Picture");
+    return Check(Put(*gauge, value, 30) == S_OK &&
+                     bag_persist->Load(&bag, nullptr) == STG_E_INVALIDHEADER &&
+                     Get(*gauge, value, VT_I2, 30) &&
+                     persist->IsDirty() == S_OK,
+                 "Rejecting a bitmap mouse icon changed the Gauge state");
 }
 
 class Surface {

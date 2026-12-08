@@ -96,6 +96,9 @@ The original also exposes `IPersistStorage` and `IPersistPropertyBag`.
 Its property bag uses `_Version`, `_ExtentX`, `_ExtentY`, `_StockProps`,
 and the named Gauge properties. Boolean values use `VT_BOOL`. Gauge
 dimensions, ranges, style, and cursor values use `VT_I2` in this format.
+The replacement also applies the Automation MouseIcon type restriction
+when loading either persistence format. TC-0003 verifies that rejecting
+a bitmap mouse icon leaves the current state and dirty flag intact.
 
 ## Host and design-time verification
 

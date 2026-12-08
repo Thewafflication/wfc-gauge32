@@ -169,6 +169,7 @@ private:
     HRESULT SetProperty(DISPID member, LCID locale, VARIANT& input);
     HRESULT SetNumber(DISPID member, short input);
     HRESULT SetRange(DISPID member, LONG input);
+    static bool IsMouseIcon(IPictureDisp* image);
     HRESULT SetPicture(DISPID member, const VARIANT& input);
     HRESULT CallMethod(DISPID member);
     void PropertyChanged(DISPID member);

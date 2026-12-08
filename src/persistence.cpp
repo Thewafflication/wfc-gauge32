@@ -251,7 +251,7 @@ STDMETHODIMP Gauge::Load(IStream* stream) {
     if (FAILED(hr)) {
         return hr;
     }
-    if (!Valid(loaded, extent)) {
+    if (!Valid(loaded, extent) || !IsMouseIcon(loaded.cursor)) {
         return STG_E_INVALIDHEADER;
     }
     SetState(loaded, extent);
@@ -305,7 +305,7 @@ STDMETHODIMP Gauge::Load(IPropertyBag* bag, IErrorLog* log) {
     if (FAILED(hr)) {
         return hr;
     }
-    if (!Valid(loaded, extent)) {
+    if (!Valid(loaded, extent) || !IsMouseIcon(loaded.cursor)) {
         return STG_E_INVALIDHEADER;
     }
     SetState(loaded, extent);
