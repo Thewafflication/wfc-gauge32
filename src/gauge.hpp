@@ -168,7 +168,7 @@ private:
     HRESULT GetProperty(DISPID member, VARIANT& result);
     HRESULT SetProperty(DISPID member, LCID locale, VARIANT& input);
     HRESULT SetNumber(DISPID member, short input);
-    HRESULT SetRange(DISPID member, short input);
+    HRESULT SetRange(DISPID member, LONG input);
     HRESULT SetPicture(DISPID member, const VARIANT& input);
     HRESULT CallMethod(DISPID member);
     void PropertyChanged(DISPID member);

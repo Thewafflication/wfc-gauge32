@@ -127,6 +127,16 @@ bool CheckRejectedRange(IDispatch& gauge, const Sink& sink, HRESULT invalid) {
                   << " Change events; expected 2\n";
         return false;
     }
+    const auto above_max_error = Put(gauge, value, 61);
+    if (above_max_error != invalid) {
+        std::cerr << "Value = 61 returned 0x" << std::hex << above_max_error
+                  << "; expected 0x" << invalid << '\n';
+        return false;
+    }
+    if (!Check(Get(gauge, value, VT_I2, 60) && sink.changes == 2,
+               "Rejected Value = 61 did not clamp to 60 without Change")) {
+        return false;
+    }
     const auto minimum_error = Put(gauge, minimum, 60);
     if (minimum_error != invalid) {
         std::cerr << "Minimum = Maximum returned 0x" << std::hex
