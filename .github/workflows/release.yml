@@ -30,3 +30,26 @@ jobs:
     uses: Thewafflication/wfc/.github/workflows/library-publish.yml@master
     with:
       library: gauge32
+
+  publish-faces:
+    name: Publish the bitmap catalog
+    needs: publish
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Archive the faces and upload them to the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $archive = 'wfc-gauge32-faces.zip'
+          Compress-Archive -Path faces -DestinationPath $archive
+          $hash = (Get-FileHash $archive -Algorithm SHA256).Hash
+          $checksum = "$archive.sha256"
+          "$($hash.ToLowerInvariant())  $archive" |
+            Set-Content $checksum -Encoding ascii
+          gh release upload $env:TAG $archive $checksum
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

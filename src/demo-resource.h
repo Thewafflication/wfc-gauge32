@@ -1,0 +1,9 @@
+#pragma once
+
+#define IDB_LEVEL 101
+#define IDB_PERCENT 102
+#define IDB_TANK 103
+#define IDB_PRESSURE 104
+#define IDB_CLOCK_SECONDS 105
+#define IDB_CLOCK_HOURS 106
+#define IDB_THERMOMETER 107

@@ -1,0 +1,9 @@
+#include "@CMAKE_CURRENT_SOURCE_DIR@/src/demo-resource.h"
+
+IDB_LEVEL BITMAP "@GAUGE_FACES@/horizontal-level.bmp"
+IDB_PERCENT BITMAP "@GAUGE_FACES@/dial-percent.bmp"
+IDB_TANK BITMAP "@GAUGE_FACES@/tank-level.bmp"
+IDB_PRESSURE BITMAP "@GAUGE_FACES@/pressure-160-psi.bmp"
+IDB_CLOCK_SECONDS BITMAP "@GAUGE_FACES@/clock-60.bmp"
+IDB_CLOCK_HOURS BITMAP "@GAUGE_FACES@/clock-12.bmp"
+IDB_THERMOMETER BITMAP "@GAUGE_FACES@/thermometer-celsius.bmp"

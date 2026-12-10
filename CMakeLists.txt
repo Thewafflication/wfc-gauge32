@@ -58,7 +58,14 @@ target_link_libraries(wfc_gauge32 PRIVATE ole32 oleaut32 uuid)
 wsp_apply_build_baseline(wfc_gauge32)
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-  add_executable(wfc_gauge32_demo WIN32 src/demo.cpp)
+  set(GAUGE_FACES "${CMAKE_CURRENT_SOURCE_DIR}/faces")
+  configure_file(src/demo.rc.in demo.rc @ONLY)
+  add_executable(
+    wfc_gauge32_demo
+    WIN32
+    src/demo.cpp
+    "${CMAKE_CURRENT_BINARY_DIR}/demo.rc"
+  )
   set_target_properties(wfc_gauge32_demo PROPERTIES OUTPUT_NAME Gauge32Demo)
   target_compile_features(wfc_gauge32_demo PRIVATE cxx_std_20)
   target_compile_definitions(wfc_gauge32_demo PRIVATE NOMINMAX UNICODE _UNICODE)

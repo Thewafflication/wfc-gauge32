@@ -1,3 +1,4 @@
+#include "demo-resource.h"
 #include "gauge.hpp"
 
 #include <atlhost.h>
@@ -17,26 +18,51 @@ DemoModule demo_module;
 
 constexpr UINT_PTR animation_timer = 1;
 constexpr WORD pause_button = 100;
+constexpr WORD clock_button = 101;
 constexpr COLORREF canvas = RGB(241, 245, 251);
 constexpr COLORREF ink = RGB(24, 40, 58);
 constexpr COLORREF secondary = RGB(69, 88, 108);
 
 enum Channel : std::size_t { timer_bar, timer_dial, mouse, keyboard };
 
+struct Face {
+    int bitmap;
+    LONG width;
+    LONG height;
+    RECT insets;
+};
+
 struct GaugeSpec {
     const wchar_t* title;
     const wchar_t* hint;
     LONG shape;
+    LONG limit;
     COLORREF color;
+    Face face;
 };
 
+constexpr Face circular_face{IDB_PERCENT, 224, 224, {20, 20, 20, 20}};
 constexpr std::array specs{
-    GaugeSpec{L"Timer bar", L"Repeats every 6 seconds", 0, RGB(27, 112, 171)},
-    GaugeSpec{L"Timer dial", L"Rises and falls over 12 seconds", 3,
-              RGB(179, 92, 24)},
-    GaugeSpec{L"Mouse", L"Click or drag up and down", 1, RGB(24, 130, 110)},
-    GaugeSpec{L"Keyboard", L"Click to focus. Use arrows, Home or End.", 2,
-              RGB(109, 75, 176)}};
+    GaugeSpec{L"Timer bar",
+              L"Repeats every 6 seconds",
+              0,
+              100,
+              RGB(27, 112, 171),
+              {IDB_LEVEL, 320, 96, {24, 16, 24, 49}}},
+    GaugeSpec{L"Timer dial", L"Rises and falls over 12 seconds", 3, 100,
+              RGB(179, 92, 24), circular_face},
+    GaugeSpec{L"Tank level",
+              L"Click or drag up and down",
+              1,
+              100,
+              RGB(24, 130, 110),
+              {IDB_TANK, 144, 180, {24, 26, 72, 22}}},
+    GaugeSpec{L"Pressure",
+              L"Click to focus. Use arrows, Home or End.",
+              2,
+              160,
+              RGB(109, 75, 176),
+              {IDB_PRESSURE, 300, 180, {18, 20, 18, 28}}}};
 
 class DemoWindow;
 
@@ -71,6 +97,7 @@ public:
 struct Card {
     RECT bounds{};
     RECT readout{};
+    RECT insets{};
     HWND panel = nullptr;
     HWND control = nullptr;
     LONG reading = 0;
@@ -100,6 +127,39 @@ HRESULT Put(IDispatch& gauge, DISPID member, LONG setting) {
     DISPPARAMS args{&input, &use, 1, 1};
     return gauge.Invoke(member, IID_NULL, LOCALE_USER_DEFAULT,
                         DISPATCH_PROPERTYPUT, &args, nullptr, nullptr, nullptr);
+}
+
+HRESULT LoadFace(int resource, IPictureDisp** picture_out) {
+    const auto bitmap = static_cast<HBITMAP>(
+        LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(resource),
+                   IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION));
+    if (!bitmap) {
+        return E_FAIL;
+    }
+    PICTDESC image{};
+    image.cbSizeofstruct = sizeof(image);
+    image.picType = PICTYPE_BITMAP;
+    image.bmp.hbitmap = bitmap;
+    const auto hr = OleCreatePictureIndirect(
+        &image, IID_IPictureDisp, TRUE, reinterpret_cast<void**>(picture_out));
+    if (FAILED(hr)) {
+        DeleteObject(bitmap);
+    }
+    return hr;
+}
+
+HRESULT PutFace(IDispatch& gauge, int resource) {
+    ATL::CComPtr<IPictureDisp> face;
+    const auto hr = LoadFace(resource, &face);
+    if (FAILED(hr)) {
+        return hr;
+    }
+    ATL::CComVariant input(static_cast<IDispatch*>(face.p));
+    DISPID named = DISPID_PROPERTYPUT;
+    DISPPARAMS args{&input, &named, 1, 1};
+    return gauge.Invoke(picture, IID_NULL, LOCALE_USER_DEFAULT,
+                        DISPATCH_PROPERTYPUTREF, &args, nullptr, nullptr,
+                        nullptr);
 }
 
 bool ReadValue(IDispatch& gauge, LONG& reading) {
@@ -141,18 +201,21 @@ private:
     void Disconnect();
     void Layout();
     void Paint();
-    void Tick();
+    void Tick(bool force = false);
     void ToggleTimer();
+    void ToggleClock();
 
     IClassFactory& factory_;
     HWND window_ = nullptr;
     HWND pause_ = nullptr;
+    HWND clock_button_ = nullptr;
     HFONT title_font_ = nullptr;
     HFONT label_font_ = nullptr;
     HFONT body_font_ = nullptr;
     ULONGLONG started_ = 0;
     ULONGLONG paused_at_ = 0;
     bool paused_ = false;
+    bool clock_mode_ = false;
     std::array<Card, specs.size()> cards_;
 };
 
@@ -190,8 +253,8 @@ bool DemoWindow::Open(HINSTANCE instance, int show, bool self_test) {
     }
 
     const auto dpi = GetDpiForSystem();
-    RECT frame{0, 0, MulDiv(760, static_cast<int>(dpi), 96),
-               MulDiv(520, static_cast<int>(dpi), 96)};
+    RECT frame{0, 0, MulDiv(820, static_cast<int>(dpi), 96),
+               MulDiv(680, static_cast<int>(dpi), 96)};
     constexpr DWORD window_style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
     AdjustWindowRectExForDpi(&frame, window_style, FALSE, 0, dpi);
 
@@ -211,11 +274,18 @@ bool DemoWindow::Open(HINSTANCE instance, int show, bool self_test) {
                              WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 0, 0, 0, 0,
                              window_, reinterpret_cast<HMENU>(pause_button),
                              instance, nullptr);
-    if (!title_font_ || !label_font_ || !body_font_ || !pause_) {
+    clock_button_ = CreateWindowExW(
+        0, L"BUTTON", L"Show clock", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 0,
+        0, 0, 0, window_, reinterpret_cast<HMENU>(clock_button), instance,
+        nullptr);
+    if (!title_font_ || !label_font_ || !body_font_ || !pause_ ||
+        !clock_button_) {
         return false;
     }
     SendMessageW(pause_, WM_SETFONT, reinterpret_cast<WPARAM>(body_font_),
                  FALSE);
+    SendMessageW(clock_button_, WM_SETFONT,
+                 reinterpret_cast<WPARAM>(body_font_), FALSE);
     for (std::size_t i = 0; i < cards_.size(); ++i) {
         if (!Attach(i)) {
             return false;
@@ -244,6 +314,8 @@ bool DemoWindow::Attach(std::size_t index) {
     }
     const auto& spec = specs[index];
     if (FAILED(Put(*card.gauge, style, spec.shape)) ||
+        FAILED(Put(*card.gauge, maximum, spec.limit)) ||
+        FAILED(PutFace(*card.gauge, spec.face.bitmap)) ||
         FAILED(Put(*card.gauge, DISPID_FORECOLOR,
                    static_cast<LONG>(spec.color))) ||
         FAILED(Put(*card.gauge, needle_width, 4)) ||
@@ -296,6 +368,8 @@ void DemoWindow::Layout() {
     }
     MoveWindow(pause_, client.right - margin - px(110), px(23), px(110), px(31),
                TRUE);
+    MoveWindow(clock_button_, client.right - margin - px(230), px(23), px(110),
+               px(31), TRUE);
     for (std::size_t i = 0; i < cards_.size(); ++i) {
         auto& card = cards_[i];
         const int x = margin + static_cast<int>(i % 2) * (width + gap);
@@ -303,8 +377,23 @@ void DemoWindow::Layout() {
         card.bounds = {x, y, x + width, y + height};
         card.readout = {x + width - px(82), y + px(10), x + width - px(14),
                         y + px(36)};
-        MoveWindow(card.panel, x + px(14), y + px(42), width - px(28),
-                   height - px(76), TRUE);
+        const auto& face = specs[i].face;
+        const int available_width = width - px(28);
+        const int available_height = height - px(76);
+        const int face_width = std::min(
+            available_width, MulDiv(available_height, face.width, face.height));
+        const int face_height = MulDiv(face_width, face.height, face.width);
+        card.insets = {MulDiv(face.insets.left, face_width, face.width),
+                       MulDiv(face.insets.top, face_height, face.height),
+                       MulDiv(face.insets.right, face_width, face.width),
+                       MulDiv(face.insets.bottom, face_height, face.height)};
+        Put(*card.gauge, inner_left, card.insets.left);
+        Put(*card.gauge, inner_top, card.insets.top);
+        Put(*card.gauge, inner_right, card.insets.right);
+        Put(*card.gauge, inner_bottom, card.insets.bottom);
+        MoveWindow(card.panel, x + (width - face_width) / 2,
+                   y + px(42) + (available_height - face_height) / 2,
+                   face_width, face_height, TRUE);
     }
     InvalidateRect(window_, nullptr, FALSE);
 }
@@ -324,33 +413,43 @@ void DemoWindow::Paint() {
         for (std::size_t i = 0; i < cards_.size(); ++i) {
             const auto& card = cards_[i];
             const auto& spec = specs[i];
+            const bool clock_face = i == timer_dial && clock_mode_;
             Fill(dc, card.bounds, RGB(255, 255, 255));
             const auto& box = card.bounds;
             Text(dc,
                  {box.left + px(14), box.top + px(10), card.readout.left,
                   box.top + px(36)},
-                 spec.title, label_font_, ink);
-            wchar_t percentage[12]{};
-            swprintf_s(percentage, L"%ld%%", card.reading);
-            Text(dc, card.readout, percentage, label_font_, spec.color,
-                 DT_RIGHT);
+                 clock_face ? L"Wall clock" : spec.title, label_font_, ink);
+            wchar_t reading[12]{};
+            const auto* format = clock_face      ? L"%02ld s"
+                                 : i == keyboard ? L"%ld psi"
+                                                 : L"%ld%%";
+            swprintf_s(reading, 12, format, card.reading);
+            Text(dc, card.readout, reading, label_font_, spec.color, DT_RIGHT);
             Text(dc,
                  {box.left + px(14), box.bottom - px(33), box.right - px(14),
                   box.bottom - px(7)},
-                 spec.hint, body_font_, secondary);
+                 clock_face ? L"Second hand from local time" : spec.hint,
+                 body_font_, secondary);
         }
     }
     EndPaint(window_, &paint);
 }
 
-void DemoWindow::Tick() {
-    if (paused_ || !cards_.back().gauge) {
+void DemoWindow::Tick(bool force) {
+    if ((paused_ && !force) || !cards_.back().gauge) {
         return;
     }
-    const ULONGLONG elapsed = GetTickCount64() - started_;
+    const ULONGLONG elapsed =
+        (paused_ ? paused_at_ : GetTickCount64()) - started_;
     const auto bar = static_cast<LONG>(elapsed % 6000 / 60);
     const auto phase = static_cast<LONG>(elapsed % 12000 / 60);
-    const LONG dial = phase <= 100 ? phase : 200 - phase;
+    LONG dial = phase <= 100 ? phase : 200 - phase;
+    if (clock_mode_) {
+        SYSTEMTIME local{};
+        GetLocalTime(&local);
+        dial = local.wSecond;
+    }
     if (bar != cards_[timer_bar].reading) {
         Put(*cards_[timer_bar].gauge, value, bar);
     }
@@ -371,6 +470,20 @@ void DemoWindow::ToggleTimer() {
     paused_ = !paused_;
 }
 
+void DemoWindow::ToggleClock() {
+    auto& card = cards_[timer_dial];
+    const bool show_clock = !clock_mode_;
+    if (FAILED(PutFace(*card.gauge, show_clock ? IDB_CLOCK_SECONDS
+                                               : circular_face.bitmap)) ||
+        FAILED(Put(*card.gauge, maximum, show_clock ? 60 : 100))) {
+        return;
+    }
+    clock_mode_ = show_clock;
+    SetWindowTextW(clock_button_, show_clock ? L"Show timer" : L"Show clock");
+    Tick(true);
+    InvalidateRect(window_, &card.bounds, FALSE);
+}
+
 void DemoWindow::OnEvent(std::size_t channel, DISPID member,
                          const DISPPARAMS& args) {
     auto& card = cards_[channel];
@@ -385,11 +498,14 @@ void DemoWindow::OnEvent(std::size_t channel, DISPID member,
         args.rgvarg[0].vt == VT_I4 && args.rgvarg[3].vt == VT_I2 &&
         (args.rgvarg[3].iVal & 1) != 0) {
         RECT client{};
-        if (GetClientRect(card.control, &client) && client.bottom > 1) {
-            const LONG position =
-                std::clamp(args.rgvarg[0].lVal, 0L, client.bottom - 1);
-            Put(*card.gauge, value,
-                100 - MulDiv(position, 100, client.bottom - 1));
+        if (GetClientRect(card.control, &client)) {
+            const LONG height =
+                client.bottom - card.insets.top - card.insets.bottom - 1;
+            if (height > 0) {
+                const LONG position = std::clamp(
+                    args.rgvarg[0].lVal - card.insets.top, 0L, height);
+                Put(*card.gauge, value, 100 - MulDiv(position, 100, height));
+            }
         }
     } else if (channel == keyboard && member == DISPID_KEYDOWN &&
                args.cArgs == 2 && args.rgvarg[1].vt == (VT_BYREF | VT_I2) &&
@@ -408,12 +524,12 @@ void DemoWindow::OnEvent(std::size_t channel, DISPID member,
                 next = 0;
                 break;
             case VK_END:
-                next = 100;
+                next = specs[keyboard].limit;
                 break;
             default:
                 return;
         }
-        Put(*card.gauge, value, std::clamp(next, 0L, 100L));
+        Put(*card.gauge, value, std::clamp(next, 0L, specs[keyboard].limit));
         *args.rgvarg[1].piVal = 0;
     }
 }
@@ -447,6 +563,10 @@ LRESULT DemoWindow::Handle(HWND window, UINT message, WPARAM arg, LPARAM data) {
         case WM_ERASEBKGND:
             return 1;
         case WM_COMMAND:
+            if (LOWORD(arg) == clock_button) {
+                ToggleClock();
+                return 0;
+            }
             if (LOWORD(arg) == pause_button) {
                 ToggleTimer();
                 return 0;
@@ -475,7 +595,15 @@ bool DemoWindow::HandleTab(const MSG& message) {
     if (message.message != WM_KEYDOWN || message.wParam != VK_TAB) {
         return false;
     }
-    SetFocus(GetFocus() == pause_ ? cards_[keyboard].control : pause_);
+    const std::array focus{pause_, clock_button_, cards_[keyboard].control};
+    const auto current = std::find(focus.begin(), focus.end(), GetFocus());
+    if (current == focus.end()) {
+        SetFocus(focus.front());
+    } else {
+        const auto index = static_cast<std::size_t>(current - focus.begin());
+        const auto step = GetKeyState(VK_SHIFT) < 0 ? focus.size() - 1 : 1;
+        SetFocus(focus[(index + step) % focus.size()]);
+    }
     return true;
 }
 
@@ -499,6 +627,21 @@ bool DemoWindow::SelfTest() {
         return false;
     }
     SendMessageW(window_, WM_COMMAND, pause_button, 0);
+    SendMessageW(window_, WM_COMMAND, clock_button, 0);
+    if (!clock_mode_ || cards_[timer_dial].reading < 0 ||
+        cards_[timer_dial].reading > 59) {
+        return false;
+    }
+    SendMessageW(window_, WM_COMMAND, clock_button, 0);
+    if (clock_mode_) {
+        return false;
+    }
+    for (const auto extra : {IDB_CLOCK_HOURS, IDB_THERMOMETER}) {
+        ATL::CComPtr<IPictureDisp> face;
+        if (FAILED(LoadFace(extra, &face))) {
+            return false;
+        }
+    }
 
     RECT client{};
     if (!GetClientRect(cards_[mouse].control, &client) || client.bottom < 20) {
@@ -518,7 +661,8 @@ bool DemoWindow::SelfTest() {
     const LONG ended = cards_[keyboard].reading;
     SendMessageW(key_window, WM_KEYDOWN, VK_HOME, 0);
     return !paused_ && clicked == 100 && cards_[mouse].reading == 0 &&
-           stepped == 5 && ended == 100 && cards_[keyboard].reading == 0;
+           stepped == 5 && ended == specs[keyboard].limit &&
+           cards_[keyboard].reading == 0;
 }
 
 int Run(HINSTANCE instance, int show, bool self_test) {
